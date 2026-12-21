@@ -10,7 +10,7 @@ This is the plan for upcoming changes, not a promise. Items move between release
 | 0.3.0 | Fuel groups and types, shared terminals, group cabinets, stock, fuel and engine sounds | Built, offline checks pass, in-game testing next |
 | 0.3.x | Bug fixes found after the 0.3.0 release, nothing new | As needed |
 | 0.4.0 | Blending, fuel quality effects, tank car refuelling, Custom Car Loader support, electric expansion | Planning |
-| Later | Backlog below | Ideas |
+| Future | Planned features with no version yet, see Future | Planned |
 
 0.3.1 was going to carry blending on its own. Blending is now part of 0.4.0, so 0.3.x releases only fix bugs.
 
@@ -68,7 +68,7 @@ Fuel moves by rail as well as from terminals.
 - A tank car can carry a fuel type as a tank: native tank cars carrying Diesel, and modded ones such as DV8KGalTankcar. The car's cargo amount and the tank stay in step.
 - Refuelling from a coupled tank car: a comms radio mode, next to FUEL DRAIN, transfers fuel from a tank car into a loco or tender in the same consist at a fixed rate, with the fill sound. The grade and mixture carry across.
 - Fuel tenders for diesels: a tank car marked as a tender feeds the coupled loco's tank automatically, so long diesel runs can carry extra fuel.
-- Station restocking: delivering a loaded tank car to a yard's fuel siding adds its contents to that yard's stock (`Api.RegisterStock`), so stock limits can be raised by hauling fuel in. ValleyFuelGrades uses this for its stock and trust points.
+- Transfers are the groundwork for restocking stations by rail (see Future: Restock contracts).
 - Loading: a terminal can fill a tank car the same way it fills a loco, at stock price, for carrying to yards without that grade.
 - API: `Api.RegisterTankCar(spec)` for modded cars (car id, group, capacity, cargo link), and `Api.Transfer(from, to, units)` for other mods to move fuel.
 
@@ -94,48 +94,78 @@ The charge group sells kWh today with no further model. 0.4.0 adds the propertie
 - Electricity tariffs: kWh price per yard, and optionally by time of day.
 - ChargeGroup settings for all of the above, overridable like other groups.
 
-## Backlog
+## Future
 
-Ideas for after 0.4.0, in no particular order.
+Picked for a later release, not tied to 0.4.0. Versions get assigned once 0.4.0 is out.
 
-### Economy and stock
-- Compatibility with DynamicResourcePrices: grade prices follow its base price changes instead of fighting them.
-- Supply events: a yard runs short or gets a price spike for a while, announced on the terminal screen.
-- Contracts: CareerManagerAPI jobs to haul fuel to a yard that is short.
-- Bulk discounts and loyalty pricing tied to trust points.
+The API stays content-neutral: new fuels (biodiesel, wood, hydrogen and so on) belong in content mods such as ValleyFuelGrades, not on this list.
 
-### Terminals and stations
-- New service points at yards that have none, placed through Locations.
-- Portable fuel: a road-truck or jerry-can item for topping up a stranded loco, priced higher than a terminal.
-- Terminal screen pages: tank contents, mixture, grade details and price history.
-- Knob labels in the player's language through DVLangHelper.
+### Restock contracts
 
-### Fuel types
-- Biodiesel and synthetic blends with their own wear and smoke.
-- Coke and charcoal as coal-group fuels with different heat and burn rates.
-- Wood for steam: low energy, fast burn, sparks.
-- Hydrogen or LNG as custom groups, once group cabinets are proven.
-- Additives: small items mixed into a tank that change one property (cold flow, cetane, anti-wear).
+Stations get their stock by rail.
 
-### Simulation
-- Fuel weight already counts toward car mass. Fuel sloshing and centre of mass would be a separate physics mod, but the API can expose the data.
-- Temperature: fuel gelling and harder starts in cold weather, if a weather mod exposes temperature.
-- Fuel ageing: stored fuel slowly loses quality, so stock rotation matters.
-- Leaks: damaged tanks lose fuel over time.
+- Each station gets a new restock area: a siding or spot beside the service point where a loaded tank car can stop and unload into the station's stock (`Api.RegisterStock`).
+- Contracts: CareerManagerAPI jobs to bring tank cars of a fuel to a station that is running low. The job is complete once the cars stop at the restock area and unload.
+- Unloading runs at a fixed rate while the car is stopped there, with the fill sound, and shows progress on a screen or sign at the area.
+- Stock and trust points (ValleyFuelGrades) rise with what was delivered.
+- Built on the 0.4.0 tank car transfers. Restock areas are placed per station through Locations, like terminals.
+- API: `Api.RegisterRestockArea(...)` for custom stations and maps, and `Api.Restocked(station, fuel, units)` for mods to react.
 
-### Modder tooling
-- JSON schema for packs, so editors can validate and autocomplete.
-- Hot reload: re-read packs in game without restarting, from the UMM settings page.
-- In-game debug panel (through BetterModUI if present): tanks, mixtures, effects and registered fuels for the current car.
-- More SDK examples: a full custom group with cabinet, a CCL car, a tank car, an electric charge source.
-- Offline harness: stub the Unity native calls so terminal and cabinet logic can be checked outside the game.
+### DynamicResourcePrices compatibility
+
+- Grade prices follow DynamicResourcePrices' base price changes instead of being overwritten by them, or overwriting them.
+- Soft dependency: detected when installed, nothing changes when it is not.
+
+### New service points
+
+- Fuel terminals at yards that have none today, placed through Locations with the same cabinets, knob and stock as native ones.
+- Custom maps (Mapify) can declare service points in their own data.
+
+### Fuel ageing
+
+- Fuel in a tank or station stock slowly loses quality over in-game time, so stock rotation and fresh fuel matter.
+- The rate is a group setting with per-fuel overrides. Some groups (sand, water) do not age.
+- Feeds into the 0.4.0 quality effects: old fuel gives less power and more wear.
+
+### Tank leaks
+
+- A damaged tank loses fuel over time until the car is repaired.
+- The leak rate follows the car's damage. Leaked fuel is gone, not refunded.
+- Optional visible drip or puddle effect.
+
+### Cold weather starts
+
+- Harder diesel starts and fuel gelling in cold weather, and slower lighting of steam fires.
+- Needs a temperature source: read from a weather mod if one exposes it, otherwise off.
+- Group setting for how sensitive a fuel is to cold, with per-fuel overrides (cold-flow grades).
+
+### Devkit
+
+A built-in developer mode, off by default and turned on from the UMM settings page. Nothing changes for players who leave it off.
+
+- Debug panel (through BetterModUI if present): tanks, mixtures, effects, stock and registered fuels for the current car and station.
+- Hot reload: re-read packs in game without restarting.
+- Cheats for testing: set tank contents, spawn a fuel or tank car, fill or empty a station's stock, skip ageing time.
+- Validation report: every loaded pack and its warnings in one list.
+- Log overlay for BetterFuelsApi messages, so Player.log is not needed while developing.
+
+### JSON schema
+
+- A schema for packs, so editors validate and autocomplete them.
+- Shipped in the SDK and kept in step with the parser by the offline checks.
 
 ### API housekeeping
+
 - Remove the `Fuel` compatibility class after a deprecation period, leaving `FuelGroup.FuelType`.
 - Versioned save keys with explicit migration steps.
 - Document which hooks are stable and which may change.
 
-### ValleyFuelGrades
-- Its own git repository, mirroring the BetterFuelsApi workflow.
-- Move blending and consumption to the API (0.4.0) and keep only grade data, distribution and stock.
-- Regional grades: a few grades only sold in one part of the map.
+## Unsorted ideas
+
+Not reviewed yet. They may be dropped.
+
+- Terminal screen pages: tank contents, mixture, grade details and price history.
+- Knob labels in the player's language through DVLangHelper.
+- Bulk discounts and loyalty pricing tied to trust points.
+- Expose fuel amounts and positions for physics mods (sloshing, centre of mass).
+- ValleyFuelGrades in its own git repository.
