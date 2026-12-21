@@ -11,6 +11,7 @@ This is the plan for upcoming changes, not a promise. Items move between release
 | 0.3.x | Bug fixes found after the 0.3.0 release, nothing new | As needed |
 | 0.4.0 | Blending, fuel quality effects, tank car refuelling, Custom Car Loader support, electric expansion | Planning |
 | Future | Planned features with no version yet, see Future | Planned |
+| Addon | Official addon: hoses, hooks, pumps, jerrycans, restock contracts | Planned |
 
 0.3.1 was going to carry blending on its own. Blending is now part of 0.4.0, so 0.3.x releases only fix bugs.
 
@@ -100,16 +101,14 @@ Picked for a later release, not tied to 0.4.0. Versions get assigned once 0.4.0 
 
 The API stays content-neutral: new fuels (biodiesel, wood, hydrogen and so on) belong in content mods such as ValleyFuelGrades, not on this list.
 
-### Restock contracts
+### Restock areas and transfers
 
-Stations get their stock by rail.
+The API side of the official addon's restock contracts and tools (see Official addon).
 
-- Each station gets a new restock area: a siding or spot beside the service point where a loaded tank car can stop and unload into the station's stock (`Api.RegisterStock`).
-- Contracts: CareerManagerAPI jobs to bring tank cars of a fuel to a station that is running low. The job is complete once the cars stop at the restock area and unload.
+- Each station gets a restock area: a siding or spot beside the service point where a loaded tank car can stop and unload into the station's stock (`Api.RegisterStock`). Placed per station through Locations, like terminals.
 - Unloading runs at a fixed rate while the car is stopped there, with the fill sound, and shows progress on a screen or sign at the area.
-- Stock and trust points (ValleyFuelGrades) rise with what was delivered.
-- Built on the 0.4.0 tank car transfers. Restock areas are placed per station through Locations, like terminals.
-- API: `Api.RegisterRestockArea(...)` for custom stations and maps, and `Api.Restocked(station, fuel, units)` for mods to react.
+- Built on the 0.4.0 tank car transfers.
+- API: `Api.RegisterRestockArea(...)` for custom stations and maps, `Api.Restocked(station, fuel, units)` for mods to react, and a way to find the tank under a point in the world so items and gadgets can connect to any tank (loco, tender, tank car, station stock).
 
 ### DynamicResourcePrices compatibility
 
@@ -160,12 +159,48 @@ A built-in developer mode, off by default and turned on from the UMM settings pa
 - Versioned save keys with explicit migration steps.
 - Document which hooks are stable and which may change.
 
+## Official addon
+
+A separate mod, published alongside BetterFuelsApi and built only on its public API. It adds hands-on fuel handling. Name to be decided.
+
+### Hose (item)
+
+- Siphons one tank to another: connect one end to the source tank and the other to the destination, and fuel flows from higher to lower.
+- Works with any tank the API knows: locos, tenders, tank cars, station stock and jerrycans.
+- Only moves fuel between tanks of the same group. The mixture carries across (0.4.0 blending).
+- Flow rate depends on the height difference and hose length. Without a pump, fuel cannot flow uphill.
+- Hoses can be joined end to end for longer runs.
+
+### Hose Hook (gadget)
+
+- Placed on walls, posts and cars to hang hoses off the ground.
+- Keeps long runs tidy and stops a hose from sagging and blocking the flow, which is what makes long-distance pumping practical.
+
+### Pump (powered gadget)
+
+- Placed inline on a hose. Adds lift and suction, so fuel moves uphill, over longer distances and faster.
+- Needs power through the game's gadget power system. Without power it acts as a closed valve.
+- Settable flow direction and rate.
+
+### Jerrycan (item)
+
+- Bought empty at a shop.
+- Filled at a fuel stop by bringing it within range of a terminal, paid at the terminal's grade price like any other fill.
+- Holds one fuel at a time, with its grade and mixture. Pours into a tank directly or through a hose.
+- Useful for stranded locos and for small top-ups away from a service point.
+
+### Restock contracts
+
+- The only way stations get their stock back: when a station's fuel stock runs low or empty, a contract is generated automatically to refill it. No contracts are generated for stations that are well stocked.
+- The contract asks for tank cars of that fuel to be delivered to the station's restock area and unloaded there. The job completes once the stock is refilled.
+- Generated through CareerManagerAPI like other jobs, and paid on completion.
+- Replaces the trust system: stock no longer depends on trust points, only on deliveries.
+
 ## Unsorted ideas
 
 Not reviewed yet. They may be dropped.
 
 - Terminal screen pages: tank contents, mixture, grade details and price history.
 - Knob labels in the player's language through DVLangHelper.
-- Bulk discounts and loyalty pricing tied to trust points.
 - Expose fuel amounts and positions for physics mods (sloshing, centre of mass).
 - ValleyFuelGrades in its own git repository.
