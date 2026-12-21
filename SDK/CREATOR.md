@@ -2,7 +2,7 @@
 
 ## Register from your mod
 
-Add BetterFuelsApi to your UMM dependencies. Register your content on the Unity main thread after the API loads and before the world loads. Installing the runtime alone attaches no game hooks. The runtime has no player settings, hotkeys, content directory, automatic JSON scanning or placement editor.
+Add BetterFuelsApi to your UMM dependencies. Register your content on the Unity main thread after the API loads and before the world loads. Installing the runtime alone attaches no game hooks. The runtime has no player settings, hotkeys, content directory or placement editor. The only automatic JSON loading is for Custom Car Loader car mods (see below).
 
 ```json
 "Requirements": ["BetterFuelsApi-0.3.0"]
@@ -20,9 +20,22 @@ The caller controls the file path and whether JSON is used at all. The second ar
 
 For debugging, call Api.GetServicePointReport() once from a loaded world to obtain nearby livery IDs, license IDs, loaded donor paths, trigger pivots and orientations. This returns text to your mod without opening a window or writing a file. Api.GetStopStatus(id) returns the current placement status. Avoid querying the full report every frame.
 
+## Custom Car Loader cars (0.3.0)
+
+A Custom Car Loader (CCL) car mod is usually only a ccl_bundle with no code, so it cannot call the API. Put a file named BetterFuels.json in the car mod's folder, next to ccl_bundle, and add BetterFuelsApi to the car mod's Info.json requirements. When CCL is installed, BetterFuelsApi loads that file once CCL has loaded the mod's cars. Nothing is scanned when CCL is not installed. Other mods should keep calling Api.RegisterDefinitions.
+
+The file uses the normal definition format below, with two additions for Liveries in Tanks, Engines and Burners:
+
+- Leave Liveries out, or give an empty list, to cover every livery CCL loaded from that mod.
+- A CCL car id in Liveries stands for all of that car's liveries. Livery ids, including native ones, are used as written.
+
+SDK/Examples/CCL/BetterFuels.json gives a fuel-oil tank to every livery in the mod and a burner to one car. Asset paths (Stop bundles, sounds) are relative to the car mod's folder. A broken file is reported in the UMM log under the car mod's id and nothing from it is registered.
+
+CCL cars built on native engine types (diesel-electric, diesel-hydraulic, diesel-mechanical, steam) already take native-group grades, so they get yard grades, engine sound and the selector knob without a BetterFuels.json. Add one only for custom tanks, burners, engine settings or new fuels.
+
 ## Definition format
 
-Use a JSON object containing any combination of Groups, Fuels, Tanks, Stops, Burners and Engines arrays. The five SDK examples are inputs for a dependent mod. Give every fuel and stop a unique, stable ID of up to 96 letters, numbers, dots, underscores or hyphens, beginning with a letter or number. The dv. prefix belongs to the game. ID matching is case sensitive. Unknown JSON properties reject the pack. Check the UMM log before loading a career.
+Use a JSON object containing any combination of Groups, Fuels, Tanks, Stops, Burners and Engines arrays. The SDK examples are inputs for a dependent mod, except CCL/BetterFuels.json, which belongs in a CCL car mod's folder. Give every fuel and stop a unique, stable ID of up to 96 letters, numbers, dots, underscores or hyphens, beginning with a letter or number. The dv. prefix belongs to the game. ID matching is case sensitive. Unknown JSON properties reject the pack. Check the UMM log before loading a career.
 
 ### Fuel groups and fuel types (0.3.0)
 

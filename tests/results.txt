@@ -76,9 +76,15 @@ PASS standard top-up dilutes the grade
 PASS a smaller different grade keeps the larger share
 PASS a larger different grade takes over
 PASS oil deliveries do not count as engine fuel
+PASS CCL pack without liveries covers every livery in the mod
+PASS CCL pack keeps livery ids it names
+PASS CCL car id expands to its liveries
+PASS CCL car list read from the mod's settings
+PASS CCL pack must be one JSON object
 PASS parsed Coal-Profile.json
 PASS parsed Custom-Spout.json
 PASS parsed Diesel-Grades.json
 PASS parsed S040-Oil.json
 PASS parsed Stock-Stops.json
-83 checks passed.
+PASS parsed BetterFuels.json
+89 checks passed.

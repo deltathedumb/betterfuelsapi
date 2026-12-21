@@ -7,9 +7,9 @@ This is the plan for upcoming changes, not a promise. Items move between release
 | Version | Contents | Status |
 |---|---|---|
 | 0.2.1 | Current public release (branch `main`) | Released |
-| 0.3.0 | Fuel groups and types, shared terminals, group cabinets, stock, fuel and engine sounds | Built, offline checks pass, in-game testing next |
+| 0.3.0 | Fuel groups and types, shared terminals, group cabinets, stock, fuel and engine sounds, Custom Car Loader support | Built, offline checks pass, in-game testing next |
 | 0.3.x | Bug fixes found after the 0.3.0 release, nothing new | As needed |
-| 0.4.0 | Blending, fuel quality effects, tank car refuelling, Custom Car Loader support, electric expansion | Planning |
+| 0.4.0 | Blending, fuel quality effects, tank car refuelling, electric expansion | Planning |
 | Future | Planned features with no version yet, see Future | Planned |
 | Addon | Official addon: hoses, hooks, pumps, jerrycans, restock contracts | Planned |
 
@@ -27,6 +27,8 @@ Offline checks cover the API logic (83 checks, tests/results.txt). Everything th
 - [ ] Radio FUEL DRAIN: blowdown sound plays and stops with the drain
 - [ ] Engine sound: pitch and volume follow the grade on DE2, DE6, DH4, DM3 and S060/S282, the automatic change can be turned off, and an explicit `EngineSound` overrides it
 - [ ] Premium grades (D-ULTRA, SMOKELESS, SYNTHETIC ULTRA, HVLP 46 ULTRA) appear at the planned urban and suburban yards
+- [ ] Custom Car Loader: a CCL car mod with SDK/Examples/CCL/BetterFuels.json gets its tank and burner, a broken file logs an error under the car mod's id, and nothing is scanned without CCL installed
+- [ ] CCL cars on native engines (e.g. DE6-981, BR86) take yard grades and engine sound with no BetterFuels.json
 - [ ] Upgrade from 0.2.4 with an existing save: tanks, stock and prices load
 - [ ] No errors in Player.log with only BetterFuelsApi installed, and with ValleyFuelGrades
 
@@ -72,16 +74,6 @@ Fuel moves by rail as well as from terminals.
 - Transfers are the groundwork for restocking stations by rail (see Future: Restock contracts).
 - Loading: a terminal can fill a tank car the same way it fills a loco, at stock price, for carrying to yards without that grade.
 - API: `Api.RegisterTankCar(spec)` for modded cars (car id, group, capacity, cargo link), and `Api.Transfer(from, to, units)` for other mods to move fuel.
-
-### Custom Car Loader support
-
-Custom Car Loader locomotives currently need a separate BetterFuelsApi pack that names them by car id. 0.4.0 lets a CCL car carry its fuel setup in its own files.
-
-- A `BetterFuels` section in the CCL car's JSON: tanks (group, capacity, starting fuel), accepted fuels or groups, `EngineSpec` values, and engine sound ports for custom audio.
-- Read when CCL loads the car, without a hard dependency: BetterFuelsApi works with or without CCL installed.
-- CCL cars that use a native engine type (diesel-electric, hydraulic, mechanical, steam) get grades, quality effects and engine sound with no extra setup.
-- SDK: a CCL example car folder and a CREATOR.md section with the JSON fields.
-- Checks: parse and validate the CCL section in the offline harness.
 
 ### Electric expansion
 

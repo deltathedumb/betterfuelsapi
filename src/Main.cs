@@ -16,11 +16,15 @@ namespace BetterFuelsApi
         static float next;
         internal static void WarnOnce(string message) { if(warnings.Add(message)) mod?.Logger?.Warning(message); }
         internal static void Log(string message) => mod?.Logger?.Log(message);
+        internal static void Error(string message) => mod?.Logger?.Error(message);
 
-        // Loading this dependency alone must leave the game and file system untouched.
+        // Loading this dependency alone must leave the game and file system untouched. The only exception
+        // is reading BetterFuels.json from Custom Car Loader car mods, when CCL is installed.
         public static bool Load(UnityModManager.ModEntry entry)
         {
             mod=entry??throw new ArgumentNullException(nameof(entry));
+            try { if(CustomCars.Start()) StartUpdate(); }
+            catch(Exception e){ WarnOnce("Custom Car Loader support unavailable: "+e.Message); }
             return true;
         }
 
@@ -125,6 +129,7 @@ namespace BetterFuelsApi
         }
         static void Update(UnityModManager.ModEntry entry,float dt)
         {
+            try { CustomCars.Tick(); } catch(Exception e){ WarnOnce(e.ToString()); }
             if(Time.realtimeSinceStartup<next)return;
             next=Time.realtimeSinceStartup+2;
             if(active.Contains("cabinets"))

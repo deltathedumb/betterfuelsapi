@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.IO;
 using System.Linq;
@@ -84,6 +85,28 @@ class Checks
         Api.GetGroup("dv.oil").Drainable=false;
         Check(!Draining.CanDrain(DV.ThingTypes.ResourceType.Oil) && Draining.CanDrain(DV.ThingTypes.ResourceType.Fuel) && !Draining.CanDrain(DV.ThingTypes.ResourceType.Water),"groups control draining");
         Api.GetGroup("dv.oil").Drainable=true;
+    }
+    static readonly List<(string Car,List<string> Liveries)> ExampleCars=new List<(string,List<string>)>{
+        ("ExampleOilLoco",new List<string>{"ExampleOilLoco","ExampleOilLocoGreen"}),
+        ("ExampleOilTender",new List<string>{"ExampleOilTender"})};
+    static void CustomCars030()
+    {
+        var json=CustomCars.Prepare(@"{""Tanks"":[{""Fuel"":""check.super"",""Capacity"":10},
+            {""Fuel"":""check.oil.default"",""Capacity"":5,""Liveries"":[]},
+            {""Fuel"":""check.fueloil.light"",""Capacity"":5,""Liveries"":[""ExampleOilTender"",""DE2""]}],
+            ""Engines"":[{""Liveries"":[""ExampleOilLoco""]}]}",ExampleCars);
+        var root=Newtonsoft.Json.Linq.JObject.Parse(json);
+        string[] L(string path)=>root.SelectToken(path).Select(x=>(string)x).ToArray();
+        Check(L("Tanks[0].Liveries").SequenceEqual(new[]{"ExampleOilLoco","ExampleOilLocoGreen","ExampleOilTender"})
+            && L("Tanks[1].Liveries").Length==3,"CCL pack without liveries covers every livery in the mod");
+        Check(L("Tanks[2].Liveries").SequenceEqual(new[]{"ExampleOilTender","DE2"}),"CCL pack keeps livery ids it names");
+        Check(L("Engines[0].Liveries").SequenceEqual(new[]{"ExampleOilLoco","ExampleOilLocoGreen"}),"CCL car id expands to its liveries");
+        var entry=(UnityModManagerNet.UnityModManager.ModEntry)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(UnityModManagerNet.UnityModManager.ModEntry));
+        entry.OnGUI+=_=>{};
+        entry.OnGUI+=new CCL.Importer.LoadedModSettings(ExampleCars.Select(c=>(c.Car,c.Liveries)).ToList()).Draw;
+        var read=CustomCars.Cars(entry);
+        Check(read.Count==2 && read[0].Car=="ExampleOilLoco" && read[0].Liveries.Count==2 && read[1].Liveries[0]=="ExampleOilTender","CCL car list read from the mod's settings");
+        Check(Invalid(()=>CustomCars.Prepare("[]",ExampleCars)) && Invalid(()=>CustomCars.Prepare("{\"Tanks\":[{}]}x",ExampleCars)),"CCL pack must be one JSON object");
     }
     // Needs the Unity null-check stub installed by DeliveryCheck.
     static void Shares030()
@@ -210,12 +233,16 @@ class Checks
             Shares030();
             stub.UnpatchAll(stub.Id);
         }
+        CustomCars030();
         if(args.Contains("--parse-only"))
         {
             // Parse and validate every pack without installing game hooks.
             foreach(var file in args.Where(x=>x.EndsWith(".json")))
             {
-                var pack=Pack.Parse(File.ReadAllText(file));
+                var json=File.ReadAllText(file);
+                // A CCL car pack gets its liveries from the cars CCL loaded from the same mod.
+                if(Path.GetFileName(file)==CustomCars.FileName) json=CustomCars.Prepare(json,ExampleCars);
+                var pack=Pack.Parse(json);
                 Check(pack.Fuels.All(f=>f is FuelGroup.FuelType),"parsed "+Path.GetFileName(file));
             }
             Console.WriteLine(passed+" checks passed.");
@@ -239,5 +266,16 @@ class Checks
             harmony.UnpatchAll(harmony.Id);
         }
         Console.WriteLine(passed+" checks passed.");
+    }
+}
+
+// Stand-in for the CCL type of the same name, which BetterFuelsApi reads by reflection.
+namespace CCL.Importer
+{
+    class LoadedModSettings
+    {
+        public List<(string,List<string>)> Ids;
+        public LoadedModSettings(List<(string,List<string>)> ids){ Ids=ids; }
+        public void Draw(UnityModManagerNet.UnityModManager.ModEntry mod){}
     }
 }

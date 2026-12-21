@@ -1,0 +1,19 @@
+{
+  "Fuels": [
+    {
+      "Id": "example.ccl.fueloil", "Name": "FUEL OIL", "Unit": "L",
+      "Price": 2.1, "KgPerUnit": 0.92, "MJPerUnit": 35, "Efficiency": 0.86,
+      "IgnitionC": 240, "SustainC": 140, "MaxBurnPerSecond": 0.06, "AirKgPerUnit": 13
+    }
+  ],
+  "Tanks": [
+    {"Fuel":"example.ccl.fueloil", "Capacity":4000, "Initial":500}
+  ],
+  "Burners": [
+    {
+      "Liveries":["ExampleOilTender"], "Priority":["example.ccl.fueloil"],
+      "MaxKW":2200, "Efficiency":0.78, "DefaultDemand":0.5, "ForcedAirKgPerSecond":1.1,
+      "FeedPerSecond":0.08, "PilotC":410, "FlameC":1050
+    }
+  ]
+}
