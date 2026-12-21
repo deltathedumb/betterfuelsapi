@@ -71,8 +71,11 @@ namespace BetterFuelsApi
             if(f.Group!=null) Sharing();
             if(f.Dedicated) Knobs();
             if(f.Dedicated && !Rules.Stock.ContainsKey(f.Group)) Cabinets();
-            if(f.Sounds!=null || f.EngineSound?.Loop!=null){ Sounds(); FuelAudio.Prefetch(f); }
-            if(f.Combustible) EngineSounds();
+            // Sounds are cosmetic. If their hooks cannot be installed, the fuel still registers and sells.
+            try { if(f.Sounds!=null || f.EngineSound?.Loop!=null){ Sounds(); FuelAudio.Prefetch(f); } }
+            catch(Exception e){ WarnOnce("Fuel sounds unavailable: "+e.Message); }
+            try { if(f.Combustible) EngineSounds(); }
+            catch(Exception e){ WarnOnce("Engine sound unavailable: "+e.Message); }
         }
         // Engine sound follows the fuel in the tank. Enabled with the first combustible fuel.
         internal static void EngineSounds()

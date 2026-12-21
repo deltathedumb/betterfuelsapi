@@ -44,11 +44,11 @@ namespace BetterFuelsApi
             if(f.Registered || Fuels.ContainsKey(f.Id??""))throw new ArgumentException("Duplicate fuel "+f.Id);
             bool created=f.Group!=null && GetGroup(f.Group)==null;
             EnsureGroup(f);
-            try { f.Check(); }
+            // Check and install the hooks it needs first, so a failure leaves nothing half registered.
+            try { f.Check(); Main.ForFuel(f); }
             catch { if(created)Groups.Remove(f.Group); throw; }
             Fuels.Add(f.Id,f);
             f.Registered=true;
-            Main.ForFuel(f);
         }
         public static void RegisterStop(Stop s,string assetFolder=null)
         {

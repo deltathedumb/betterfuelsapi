@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AssemblyName>BetterFuelsApi</AssemblyName>
+    <StartupObject>Checks</StartupObject>
+    <NoWarn>CS0618;CS0436;CS1701;CS1702;MSB3277</NoWarn>
+    <Managed Condition="'$(Managed)' == ''">$(DVManaged)</Managed>
+    <Umm>$(Managed)/UnityModManager</Umm>
+    <Umm Condition="!Exists('$(Umm)/UnityModManager.dll')">$(Managed)</Umm>
+    <AssemblySearchPaths>$(Umm);$(Managed);$(AssemblySearchPaths)</AssemblySearchPaths>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/*.cs"/>
+    <Compile Include="../Checks.cs"/>
+    <Compile Include="../DeliveryCheck.cs"/>
+    <PackageReference Include="Lib.Harmony" Version="2.4.2"/>
+    <Reference Include="UnityModManager;Assembly-CSharp;DV.ThingTypes;DV.Utils;DV.Common;DV.RailTrack;DV.Simulation;DV.Inventory;DV.Interaction;DV.CabControls.Spec;DV.LayeredAudio;Unity.TextMeshPro;Newtonsoft.Json;WorldStreamer;UnityEngine;UnityEngine.CoreModule;UnityEngine.PhysicsModule;UnityEngine.AssetBundleModule;UnityEngine.AnimationModule;UnityEngine.AudioModule;UnityEngine.UnityWebRequestModule;UnityEngine.UnityWebRequestAudioModule;UnityEngine.TextRenderingModule;UnityEngine.UI;UnityEngine.UIModule;UnityEngine.ParticleSystemModule;LocoSim;DV.PitStops">
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

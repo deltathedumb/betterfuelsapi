@@ -40,7 +40,7 @@ The script finds the Managed directory, builds into Mod and creates BetterFuelsA
 
 ## Verification
 
-The B99 release build and both C# examples compiled. The offline checks used .NET 8, Harmony 2.4.2, B99 managed references and stubs for Unity native calls. No game DLLs are bundled. See tests/results.txt for individual results. Checks.cs and DeliveryCheck.cs are compiled together with the runtime sources. ReleaseSmoke.cs is a separate executable referencing the release DLL. Tests require a managed test environment with Unity native calls stubbed out. They do not run as UMM plugins.
+The B99 release build and both C# examples compiled. tests/Harness/Checks.csproj builds the offline checks for .NET 8 with Lib.Harmony 2.4.2 against the B99 managed DLLs (set DVManaged). Run `dotnet run --project tests/Harness -c Release -- --shares --parse-only SDK/Examples/*.json`. It covers tanks, burners, licenses, saves, fluid circuits, shared grades, fuel groups and types, Change rollback, group hooks, engine sound values, tank shares and every example pack (83 checks, see tests/results.txt). Hooks into game methods that call Unity native code cannot be installed outside the game, so terminal, cabinet, knob and audio behaviour is tested in game. The older --patch mode needs a stubbed environment and no longer runs on plain .NET 8. Tests do not run as UMM plugins.
 
 The standalone checks load the API with a legacy Packs folder present. They check that no GUI, update callback, content or game hooks appear. The integration checks then register a tank, burner, engine and two stops in sequence. Full stops and fixed-grade cabinets share one update callback. DeliveryCheck uses an approved test row to exercise the native resource purchase event and save round trip.
 

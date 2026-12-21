@@ -21,6 +21,88 @@ class Checks
     }
     static Fuel Grade(string id,float mj=36,float eff=1) => new Fuel{Id=id,Name=id,Unit="L",Price=3,MJPerUnit=mj,Efficiency=eff,
         KgPerUnit=.9f,MaxBurnPerSecond=2,AirKgPerUnit=10,IgnitionC=250,SustainC=130};
+    // A group whose hooks are overridden, as a mod would.
+    sealed class PricedGroup : CustomGroup
+    {
+        public PricedGroup():base("check.priced","combustible"){ ReferenceMJ=40; }
+        public override float Quote(float stockPrice,FuelType f)=>7;
+        public override string Label(FuelType f)=>"P-"+f.Name;
+        public override bool Sells(FuelType f,string yard)=>yard=="HB";
+        public override string Validate(FuelType f)=>f.Price>100?"too dear":null;
+    }
+    static void Groups030(FuelGroup.FuelType shared)
+    {
+        var diesel=Api.GetGroup("dv.diesel");
+        Check(diesel is DieselGroup && diesel.Kind=="combustible" && diesel.Slot==DV.ThingTypes.ResourceType.Fuel && diesel.ReferenceMJ==36
+            && Api.GetGroup("dv.coal").ReferenceMJ==32 && Api.GetGroup("dv.charge").Kind=="electric" && Api.FuelGroups.Count()>=6,"built-in groups");
+        Check(shared.GroupInfo==diesel && diesel.Types.Contains(shared),"type belongs to its group");
+        Check(Invalid(()=>shared.Id="check.renamed") && Invalid(()=>shared.Group="dv.coal") && Invalid(()=>shared.Kind="inert") && shared.Id=="check.super","core fields locked after registration");
+        int raised=0; Api.FuelChanged+=f=>{ if(f==shared)raised++; };
+        Check(Invalid(()=>shared.Change(f=>f.Price=-5)) && shared.Price==3 && raised==0,"invalid change rolled back");
+        Check(Invalid(()=>shared.Change(f=>{ f.Price=9; f.Group="dv.coal"; })) && shared.Price==3 && shared.Group=="dv.diesel","core change inside an edit rolled back");
+        shared.Change(f=>{ f.Price=4; f.TerminalYards=new[]{"HB"}; });
+        Check(shared.Price==4 && shared.OfferedAt("hb") && !shared.OfferedAt("MF") && raised==1,"valid change applied and announced");
+        shared.Change(f=>{ f.Price=3; f.TerminalYards=null; });
+        var oil=new FuelGroup.FuelType{Id="check.oil.default",Name="OIL",Group="dv.oil",Price=1};
+        oil.Check();
+        Check(oil.Kind=="inert" && oil.Unit=="L","kind and unit default to the group");
+        // Yard grades of new groups need station hooks, which only install inside the game.
+        var light=Grade("check.fueloil.light",40); light.Group="check.fueloil";
+        Api.RegisterFuel(light);
+        var made=Api.GetGroup("check.fueloil");
+        Check(made is CustomGroup && !made.Native && made.Kind=="combustible" && made.CabinetTemplate==DV.ThingTypes.ResourceType.Fuel,"new group created by its first fuel");
+        var spark=Grade("check.fueloil.spark"); spark.Group="check.fueloil"; spark.Kind="electric";
+        Check(Invalid(()=>Api.RegisterFuel(spark)) && Api.GetFuel("check.fueloil.spark")==null,"kind must match the group");
+        var ghost=Grade("check.ghost.fuel"); ghost.Group="check.ghost"; ghost.Price=-1;
+        Check(Invalid(()=>Api.RegisterFuel(ghost)) && Api.GetGroup("check.ghost")==null,"failed first fuel leaves no group behind");
+        Check(Invalid(()=>Api.RegisterFuelGroup(new CustomGroup("check.fueloil"))) && Invalid(()=>new CustomGroup("dv.fake")),"groups cannot be replaced or use dv.");
+        Api.RegisterFuelGroup(new PricedGroup());
+        var priced=Grade("check.priced.a",44); priced.Group="check.priced";
+        Api.RegisterFuel(priced);
+        priced.TerminalYards=new[]{"MF"};
+        Check(Near(SharedTerminal.Quote(10,priced),7) && priced.Label()=="P-check.priced.a" && priced.OfferedAt("HB") && !priced.OfferedAt("MF"),"group hooks override price, label and yards");
+        Check(Invalid(()=>priced.Change(f=>f.Price=500)) && priced.Price==3,"group validation applies to changes");
+        Check(Near(priced.Quality(),1.1),"quality uses the group's reference energy");
+        var ultra=Grade("check.ultra",43.2f); ultra.Group="dv.diesel"; Api.RegisterFuel(ultra);
+        var (p,v)=ultra.EngineSoundEffect();
+        Check(Near(p,1.08) && Near(v,.84),"automatic engine sound from energy");
+        var (sp,sv)=shared.EngineSoundEffect();
+        Check(Near(sp,1) && Near(sv,1),"standard energy leaves engine sound alone");
+        ultra.Change(f=>f.EngineSound=new EngineSound{Pitch=.9f});
+        Check(Near(ultra.EngineSoundEffect().Pitch,.9) && Near(ultra.EngineSoundEffect().Volume,.84),"explicit engine sound overrides only what it sets");
+        Api.SetAutomaticEngineSounds(false);
+        Check(Near(ultra.EngineSoundEffect().Volume,1) && Near(ultra.EngineSoundEffect().Pitch,.9),"automatic engine sound can be turned off");
+        Api.SetAutomaticEngineSounds(true);
+        diesel.PitchPerQuality=.5f;
+        Check(Near(Api.GetEngineSoundEffect(Grade("check.loose",43.2f)).Pitch,1),"ungrouped fuel has no automatic engine sound");
+        ultra.Change(f=>f.EngineSound=null);
+        Check(Near(ultra.EngineSoundEffect().Pitch,1.1),"built-in group settings are changeable");
+        diesel.PitchPerQuality=.4f;
+        Check(Invalid(()=>diesel.ReferenceMJ=-1) && diesel.ReferenceMJ==36,"group settings validated");
+        Check(ultra.EngineSoundPorts.SequenceEqual(new[]{"de.RPM_NORMALIZED","de.FUEL_CONSUMPTION_NORMALIZED"})
+            && Api.GetGroup("dv.coal").EngineSoundPorts.Contains("firebox.COMBUSTION_RATE_NORMALIZED"),"engine sound ports from the game");
+        Api.GetGroup("dv.oil").Drainable=false;
+        Check(!Draining.CanDrain(DV.ThingTypes.ResourceType.Oil) && Draining.CanDrain(DV.ThingTypes.ResourceType.Fuel) && !Draining.CanDrain(DV.ThingTypes.ResourceType.Water),"groups control draining");
+        Api.GetGroup("dv.oil").Drainable=true;
+    }
+    // Needs the Unity null-check stub installed by DeliveryCheck.
+    static void Shares030()
+    {
+        var car=(TrainCar)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(TrainCar));
+        EngineSounds.Delivered(car,"dv.diesel","check.ultra",0,100);
+        var (f,part)=EngineSounds.Current(car);
+        Check(f?.Id=="check.ultra" && Near(part,1),"delivery into an empty tank");
+        EngineSounds.Delivered(car,"dv.diesel",null,100,100);
+        Check(Near(EngineSounds.Current(car).Item2,.5),"standard top-up dilutes the grade");
+        EngineSounds.Delivered(car,"dv.diesel","check.super",200,30);
+        (f,part)=EngineSounds.Current(car);
+        Check(f?.Id=="check.ultra" && Near(part,100f/230),"a smaller different grade keeps the larger share");
+        EngineSounds.Delivered(car,"dv.diesel","check.super",230,400);
+        (f,part)=EngineSounds.Current(car);
+        Check(f?.Id=="check.super" && Near(part,400f/630),"a larger different grade takes over");
+        EngineSounds.Delivered(car,"dv.oil","check.oil.default",0,10);
+        Check(EngineSounds.Current(car).Item1?.Id=="check.super","oil deliveries do not count as engine fuel");
+    }
     static void Main(string[] args)
     {
         var f=Grade("check.basic");f.Check();
@@ -118,6 +200,27 @@ class Checks
         Check(Invalid(()=>bad.Check()),"unknown native group rejected");
         bad.Group="dv.coal";bad.Kind="electric";
         Check(Invalid(()=>bad.Check()),"electric coal rejected");
+        Groups030(shared);
+        if(args.Contains("--shares"))
+        {
+            // Engine and station hooks call Unity native code and install only in the game. The share
+            // tracker needs only Unity's null check, stubbed here as in DeliveryCheck.
+            var stub=new Harmony("local.betterfuelsapi.shares");
+            stub.Patch(AccessTools.Method(typeof(UnityEngine.Object),"IsNativeObjectAlive"),prefix:new HarmonyMethod(typeof(DeliveryCheck),"Alive"));
+            Shares030();
+            stub.UnpatchAll(stub.Id);
+        }
+        if(args.Contains("--parse-only"))
+        {
+            // Parse and validate every pack without installing game hooks.
+            foreach(var file in args.Where(x=>x.EndsWith(".json")))
+            {
+                var pack=Pack.Parse(File.ReadAllText(file));
+                Check(pack.Fuels.All(f=>f is FuelGroup.FuelType),"parsed "+Path.GetFileName(file));
+            }
+            Console.WriteLine(passed+" checks passed.");
+            return;
+        }
         foreach(var file in args.Where(x=>x.EndsWith(".json")))
         {
             Api.RegisterDefinitions(File.ReadAllText(file),Path.GetDirectoryName(file));
@@ -132,6 +235,7 @@ class Checks
             foreach(var method in methods) Console.WriteLine("BOUND "+method.DeclaringType.Name+"."+method.Name);
             Check(methods.Length>=18,"Harmony binding");
             DeliveryCheck.Test(harmony,Check);
+            Shares030();
             harmony.UnpatchAll(harmony.Id);
         }
         Console.WriteLine(passed+" checks passed.");
