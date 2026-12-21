@@ -5,7 +5,7 @@
 Add BetterFuelsApi to your UMM dependencies. Register your content on the Unity main thread after the API loads and before the world loads. Installing the runtime alone attaches no game hooks. The runtime has no player settings, hotkeys, content directory, automatic JSON scanning or placement editor.
 
 ```json
-"Requirements": ["BetterFuelsApi-0.2.1"]
+"Requirements": ["BetterFuelsApi-0.3.0"]
 ```
 
 Call the C# methods directly as shown in SampleMod.cs or explicitly pass your mod's definitions as a JSON string. The following example goes inside the dependent mod's Load method. Include PumpExample.cs in that project to provide the model factory. Place your edited S040-Oil.json next to your own mod DLL.
@@ -22,16 +22,56 @@ For debugging, call Api.GetServicePointReport() once from a loaded world to obta
 
 ## Definition format
 
-Use a JSON object containing any combination of Fuels, Tanks, Stops, Burners and Engines arrays. The five SDK examples are inputs for a dependent mod. Give every fuel and stop a unique, stable ID of up to 96 letters, numbers, dots, underscores or hyphens, beginning with a letter or number. The dv. prefix belongs to the game. ID matching is case sensitive. Unknown JSON properties reject the pack. Check the UMM log before loading a career.
+Use a JSON object containing any combination of Groups, Fuels, Tanks, Stops, Burners and Engines arrays. The five SDK examples are inputs for a dependent mod. Give every fuel and stop a unique, stable ID of up to 96 letters, numbers, dots, underscores or hyphens, beginning with a letter or number. The dv. prefix belongs to the game. ID matching is case sensitive. Unknown JSON properties reject the pack. Check the UMM log before loading a career.
+
+### Fuel groups and fuel types (0.3.0)
+
+Every fuel belongs to a FuelGroup, and every fuel is a FuelGroup.FuelType. `Fuel` is the same class under its older name, so existing code and JSON keep working.
+
+| Group class | ID | Kind | Game resource |
+| --- | --- | --- | --- |
+| DieselGroup | dv.diesel | combustible | Fuel |
+| CoalGroup | dv.coal | combustible | Coal |
+| OilGroup | dv.oil | inert | Oil |
+| ChargeGroup | dv.charge | electric | ElectricCharge |
+| WaterGroup | dv.water | inert | Water |
+| SandGroup | dv.sand | inert | Sand |
+| CustomGroup | anything else | chosen | none: gets its own cabinet |
+
+Core structure is fixed. A group's Id, Kind and Slot never change, and a type's Id, Group, Kind and Circuit are locked when it registers. Every type in a group has the group's kind. A type that leaves Kind or Unit empty takes the group's.
+
+Everything else can be changed by any mod at any time:
+
+- Group settings, validated on assignment: DisplayName, DefaultUnit, ReferenceMJ (standard energy per unit), CabinetTemplate, EngineSoundPorts, PitchPerQuality, VolumePerQuality and Drainable. The built-in groups are changeable too, for example `Api.GetGroup("dv.diesel").PitchPerQuality=.6f;`.
+- Group hooks, overridden in a subclass of CustomGroup: Quote (unit price from the terminal's standard price), Quality, EngineSoundEffect, Label (terminal text), Sells (which yards stock a type) and Validate (extra rules; return a reason to refuse a type). Register the subclass with Api.RegisterFuelGroup before its fuels.
+- Type fields: everything in the table below except the core four. Before registration set them directly. Afterwards call `fuel.Change(f => { f.Price = 4; f.TerminalYards = new[]{"HB"}; })`: the result is validated as at registration, rolled back on failure, and announced through Api.FuelChanged.
+- Type hooks, overridden in a subclass of FuelType for one fuel: Quote, Quality, EngineSoundEffect and Label. By default they ask the group.
+
+```csharp
+public sealed class FuelOil : CustomGroup
+{
+    public FuelOil() : base("example.fueloil","combustible")
+    { DisplayName="Fuel oil"; ReferenceMJ=40; CabinetTemplate=DV.ThingTypes.ResourceType.Fuel; }
+    // Heavy grades are sold only at the harbour, whatever their TerminalYards say.
+    public override bool Sells(FuelType f,string yard) => base.Sells(f,yard) && (f.Efficiency>.92f || yard=="HB");
+}
+Api.RegisterFuelGroup(new FuelOil());
+Api.RegisterFuel(new FuelGroup.FuelType{ Id="example.fueloil.light", Name="FUEL OIL", Group="example.fueloil",
+    Price=1.2f, MJPerUnit=40, TerminalYards=new[]{"HB","MF"} });
+```
+
+In JSON a Groups array declares new groups: `{"Id":"example.fueloil","Kind":"combustible"}`. A group nobody registers is created as a CustomGroup by its first fuel, with that fuel's kind. Api.GetGroup(id), Api.FuelGroups and FuelType.GroupInfo read them.
 
 ### Fuel properties
 
 | Field | Meaning |
 | --- | --- |
-| Id, Name, Unit | Registry ID, short terminal label and unit, for example L or kg |
+| Id, Name, Unit | Registry ID (fixed after registration), short terminal label and unit, for example L or kg. Unit defaults to the group's. |
 | Group | Optional shared terminal group ID |
+| Circuit | Optional reservoir ID for a separate inert liquid at a native oil module |
+| ServiceLife | Relative useful service per litre, default 1 |
 | StockPriceFactor | Optional positive native price multiplier. If omitted the grade uses Price. |
-| Kind | combustible by default. electric and inert bypass combustion. |
+| Kind | The group's kind, or combustible without a group. electric and inert bypass combustion. Fixed after registration. |
 | Price | Positive money per unit, before stop adjustments |
 | KgPerUnit | Mass added per stored unit when DV recalculates resource mass |
 | MJPerUnit | Stored chemical energy per unit. Required for combustible grades. For electric resources this is stored energy only. |
@@ -44,7 +84,136 @@ Use a JSON object containing any combination of Fuels, Tanks, Stops, Burners and
 
 The example grades use fictional game balancing. For the S040 example the useful heat per litre is 35 × 0.86 × 0.78 = 23.478 MJ for standard oil and 39 × 0.95 × 0.78 = 28.899 MJ for premium. At 1,100 kW this works out to about 169 and 137 L/h respectively. At maximum flow with enough air, the burner can deliver about 1,409 and 2,200 kW. The second figure is capped by the appliance. Boiler and drivetrain limits still apply.
 
-### Sharing a terminal in 0.2.1
+### Fill and drain sounds in 0.3.0
+
+```json
+{"Id":"example.diesel","Name":"ECO 20","Group":"dv.diesel","Unit":"L","Price":3,"MJPerUnit":34.56,
+ "Sounds":{"Fill":"sounds/eco-fill.ogg","Drain":"sounds/eco-drain.ogg","Volume":0.8}}
+```
+
+- Fill loops at the terminal's outlet or hose while that grade flows in, and silences the native flow sound until it stops. Drain loops while the grade is drained at a terminal, and on the comms radio for a custom tank of that fuel. Either entry may be left out.
+- A reference is either a clip ID registered with Api.RegisterSound(id, clip), or an .ogg or .wav path inside the asset folder passed to RegisterDefinitions. Files load in the background as soon as the fuel is registered. Until a file is ready the game's own sound plays. Missing or unreadable files are logged once.
+- Volume runs from 0 to 2. Sounds are 3D, audible to about 40 m, and use the terminal's mixer group.
+- Without custom sounds the FUEL DRAIN radio mode plays the steam locomotives' boiler blowdown sound, taken from the game's own audio prefab.
+
+### Comms radio draining in 0.2.4
+
+```csharp
+Api.EnableRadioDrain();      // a full tank empties in 10 s of holding
+Api.EnableRadioDrain(20f);   // or choose the time; the latest call wins
+```
+
+- Opt-in, like terminal draining. It installs one hook on CommsRadioController.Awake and adds a FUEL DRAIN mode to each radio. A radio that is already loaded receives it too. Nothing appears without a dependent mod.
+- Point at a locomotive or tender and press to select it. The arrow buttons step through its tanks and a CANCEL entry. Pressing on CANCEL returns to the normal mode list. Hold the trigger to drain. Release stops at once. Emptying the tank, leaving 100 m range or switching modes also stops.
+- Targets are the native diesel, coal, oil and charge containers, then every custom tank from Api.GetTank and every registered fluid circuit reservoir on that car. Native units are removed with Api.IsDraining set, exactly as at a drain terminal. Nothing is paid or refunded.
+- While the mode is active the radio reports trigger release. Desktop and VR use the game's continuous-use flag, and the original value comes back once the press ends. If an input path cannot report a release, a press starts draining and the next press stops it.
+
+### Yard grades and the selector knob (0.3.0)
+
+Register a native group and an explicit TerminalYards array before world load.
+
+```csharp
+Api.RegisterFuel(new Fuel {
+    Id="example.diesel", Name="ECO 20", Group="dv.diesel",
+    Unit="L", Price=3f, StockPriceFactor=.94f, MJPerUnit=34.56f,
+    TerminalYards=new[]{"SM","CW"}
+});
+Api.EnableDraining();
+```
+
+- A non-null TerminalYards limits the grade to terminals at those yards. An empty list puts it nowhere. Omitting the field keeps the shared-grade behavior. Fuel.OfferedAt(yard) and SharedTerminal.Yard (the nearest station yard) tell you where it is sold. SharedTerminal.Choices lists the standard resource first, then the yard grades, and TrySelect switches between them.
+- Since 0.3.0 a yard grade is sold from the original terminal and its hose. The first time a terminal with at least one yard grade loads, the runtime copies the service point's PitStop.selectorKnob, mounts it directly to the right of the smallest mesh around the terminal's lever pivot, level with its centre, and spawns its control. Each notch selects the next or previous choice and skips any that TrySelect rejects, such as a missing license. If nothing is selectable it plays the error sound and shows the reason on the status line. Switching is blocked while an order is pending.
+- Api.RegisterStock(available, sold) lets one mod put yard grades on a limited stock. available(yard, fuelId) returns the units on hand or null for unlimited. The lever stops at the stock left, checkout rejects an order above it, and the status line shows OUT OF STOCK when it is empty. sold(yard, fuelId, units) runs after each paid delivery of that grade. Api.GetStock and SharedTerminal.Stock read the current value. Only one provider can register.
+- A selected yard grade keeps the 0.2.3 checks: the quoted price, the vehicle in the pit, capacity and license. The UMM log records each knob added and any placement failure. No game assets are shipped. The 0.2.3/0.2.4 cabinet copies and row layout were removed. SharedTerminal.Dedicated is now always false for game terminals.
+- Draining is opt-in. When enabled, reverse from neutral with no pending quantity and hold for two seconds. Api.PendingDrain(module) reports the positive removal preview. The receipt lists DRAIN and a zero price. Canceling, insufficient funds on a combined order or leaving the service point cannot debit a tank. A confirmed drain uses physical units. When Api.IsDraining is true, custom resource consumption patches should skip energy or service-life conversions.
+- Shared group and circuit support remains available. The API provides registration and checkout. Native blend behavior belongs to the consuming mod. SharedTerminal.Native indicates a native resource route. Use separate terminal IDs for the two destinations of a dual-purpose oil.
+
+### New groups get their own cabinet (0.3.0)
+
+A grade whose Group is not a dv.* group has no original terminal to share. Give it TerminalYards and every yard on that list gets one cabinet for the whole group, for example fuel oil:
+
+```csharp
+Api.RegisterFuel(new Fuel {
+    Id="example.fueloil.light", Name="FUEL OIL", Group="example.fueloil", Cabinet="Fuel",
+    Unit="L", Price=1.2f, MJPerUnit=40f, TerminalYards=new[]{"HB","MF","GF"}
+});
+Api.RegisterFuel(new Fuel {
+    Id="example.fueloil.heavy", Name="BUNKER C", Group="example.fueloil", Cabinet="Fuel",
+    Unit="L", Price=.8f, MJPerUnit=41.5f, Efficiency=.9f, TerminalYards=new[]{"HB"}
+});
+Api.RegisterTank(new TankSpec{ Fuel="example.fueloil.light", Liveries=new[]{"MyOilBurner"}, Capacity=8000 });
+Api.RegisterTank(new TankSpec{ Fuel="example.fueloil.heavy", Liveries=new[]{"MyOilBurner"}, Capacity=8000 });
+```
+
+- The cabinet is a copy of an original terminal at that service point: the one for Cabinet (Fuel, Oil, Coal, Water, Sand or ElectricCharge, from the group's first grade by ID), else the oil terminal, else any. Without Cabinet, electric fuels copy the charging terminal and everything else copies the diesel terminal.
+- It stands one bay beyond the end of the terminal row away from the register, at the row's own spacing. Each further new group at that yard goes one more bay out. Nothing else at the service point moves.
+- It uses the service point's vehicle selector and register and fills the vehicle's tank for the selected grade (RegisterTank or AttachTank). The copied hose is removed. Delivery works like the platform equipment of a custom stop.
+- With two or more grades of the group at a yard the cabinet gets the same selector knob as the original terminals. Its first position is the group's first grade by ID. Grades the vehicle has no tank for are skipped.
+- RegisterStock, licenses and draining apply to these grades as to any other yard grade. The UMM log records each cabinet added and any reason one could not be placed.
+- These cabinets are not copied into the templates of custom stops.
+
+### Engine sound (0.3.0)
+
+The fuel a vehicle is burning changes its engine sound. This is automatic for every combustible fuel:
+
+- Quality q is energy per unit times Efficiency over the standard fuel (36 MJ/L diesel, 32 MJ/kg coal; 1 for other groups), times PowerRatio. Engine pitch is multiplied by 1 + 0.4(q − 1) and engine volume by 1 − 0.8(q − 1), with q − 1 limited to ±0.4. A weaker fuel sounds deeper and louder, a stronger one a little higher and smoother.
+- For native diesel and coal the runtime records which grade each paid delivery put in the tank and its share of the contents. The effect is scaled by that share, so topping up with standard fuel fades it out. The record is saved with the car. A steam locomotive uses the coal in a coupled tender. A custom tank with fuel in it takes priority, at full strength.
+- Engine layers are the car's LayeredAudioPortReader sounds on these B99 ports, taken from the game's loco audio prefabs:
+
+| Port | Game sound objects | Sound |
+| --- | --- | --- |
+| de.RPM_NORMALIZED | Engine_Layered, EnginePiston_Layered, Engine_Idle, Engine_Throttling | Diesel engine note, follows RPM |
+| de.FUEL_CONSUMPTION_NORMALIZED | EnginePiston_Layered, Engine_Throttling | Diesel combustion under load |
+| firebox.COMBUSTION_RATE_NORMALIZED | Fire_Layered | Steam firebox roar |
+| exhaust.AIR_FLOW | WindFirebox_Layered | Draft through the firebox |
+
+  Other ports in the game are left alone, including de.IGNITION_IN_PROGRESS (starter), de.RETARDER_BRAKE_EFFECT (engine brake), tm.* (traction motors), fluidCoupler.* (hydraulic transmission), compressor.*, horn.*, bell.*, exhaust.WHISTLE_FLOW_NORMALIZED, boiler.*, steamEngine.* (mechanism, steam chest, cylinder cocks), lubricator.*, oilingPoints.*, sander.*, dynamo.* and cabFan.*. Pitch goes through each layer's start pitch and volume through its master volume, so the game's own curves and smoothing stay in place.
+
+Override per fuel:
+
+```json
+"EngineSound":{"Pitch":0.92,"Volume":1.15,"Loop":"sounds/knock.ogg","LoopVolume":0.6,"Ports":["RPM"]}
+```
+
+- Pitch (0.5 to 2) and Volume (0 to 2) replace the automatic values. Set both to 1 for no change.
+- Loop adds one extra loop per vehicle (a clip ID or an .ogg or .wav path in the asset folder) that follows the loudness of the engine layers and rises in pitch with engine load.
+- Ports replaces the list of engine ports for this fuel. Give full port IDs, or end an entry with a dot ("de.") to take every port of that component. A fuel for a custom engine can list its own ports.
+- Api.SetAutomaticEngineSounds(false) turns the automatic values off for all fuels. Explicit values still apply. Api.GetEngineSoundEffect(fuel) returns the multipliers at full strength.
+
+### Service fluids in 0.2.2
+
+Use the existing oil module with `Group="dv.oil"`, `Kind="inert"`, `Unit="L"` and zero energy. Leave Circuit null to use the native engine oil supply. A dedicated circuit redirects the native module's level, capacity and paid delivery. The vehicle must have a reservoir for that circuit. ServiceLife defaults to one and accepts 0.1 through 4. Life is a consumption multiplier denominator independent of energy and ignition. The host mod decides how to apply it.
+
+**Request a preferred setup for a locomotive**
+
+```csharp
+Api.RegisterOilMode("YOUR_LIVERY_ID", OilSupplyMode.Auto);
+```
+
+Register once before the world loads. Use Shared for a single oil supply, Separate for an independent hydraulic reservoir or Auto for fallback to engine oil. Api.GetOilMode(id) returns a nullable preference. This registration is data only. Valley Fuel Grades 0.2.2 reads it during initialization for hydraulic transmissions. Its ByLivery setting overrides a mod preference. A different vehicle simulator can read the same preference and implement its own supply routing.
+
+**Add a circuit from a mod**
+
+```csharp
+// Keep this dictionary for the lifetime of the mod and clear entries on car recycling.
+var reservoirs = new System.Runtime.CompilerServices.ConditionalWeakTable<TrainCar, FluidReservoir>();
+Api.RegisterFluidCircuit("example.hyd", car => {
+    if (!car.carLivery || car.carLivery.id != "YOUR_LIVERY_ID") return null;
+    return reservoirs.GetValue(car, _ => new FluidReservoir("example.hyd", 40, 20));
+});
+Api.RegisterFuel(new Fuel {
+    Id="example.hv", Name="HV HYD", Unit="L", Kind="inert",
+    Group="dv.oil", Circuit="example.hyd", Price=1, StockPriceFactor=1.25f,
+    ServiceLife=1.2f, MJPerUnit=0
+});
+```
+
+- The resolver returns the same reservoir per car and circuit or null for unsupported cars. It runs on the main thread. Choose a unique circuit name. To supply another hydraulic oil for Valley Fuel Grades, use its existing vfg.hydraulics circuit ID and let the add-on own the resolver.
+- For native modules, use terminal.Supports(id) to filter choices and terminal.TrySelect(id, out reason) to check the order and licenses. terminal.SelectedCircuit is null for native contents. No stock oil is credited during a dedicated delivery. The API validates car identity, capacity, price and license before payment. A paid row can be applied only once within checkout.
+- Api.GetFluidReservoir(car, id) returns the resolved reservoir. Read Amount, Free, Capacity, Circuit and ServiceLife. TryFill rejects an incompatible grade or overfill. Consume takes physical litres and returns the quantity drawn. For standard-equivalent demand divide by ServiceLife once. The reservoir blends incoming service life by volume. The owning mod persists Save() and Restore(JObject) alongside the simulation component and is responsible for any mass effect.
+- For one fluid usable in either tank, register two IDs with the same properties and price, one with a circuit and one without. The add-on generates that pair with OilFor set to Both. An individual transaction always targets one supply. Selecting a different destination requires an empty module basket.
+
+### Sharing a terminal
 
 Register a fuel with a Group before the world loads. An existing diesel hose needs only a fuel definition. No stop or custom tank is required for this path.
 
@@ -121,7 +290,7 @@ CoalProfile retunes the native coal heat yield against B99's 32 MJ/kg baseline. 
 
 ### C# integration
 
-Reference BetterFuelsApi.dll, the B99 game assemblies and Unity Mod Manager. Add "Requirements": ["BetterFuelsApi-0.2.1"] to the dependent mod's Info.json. Use namespace BetterFuelsApi and register on the Unity main thread before the world loads. The source kit includes a compile-checked SampleMod.cs.
+Reference BetterFuelsApi.dll, the B99 game assemblies and Unity Mod Manager. Add "Requirements": ["BetterFuelsApi-0.3.0"] to the dependent mod's Info.json. Use namespace BetterFuelsApi and register on the Unity main thread before the world loads. The source kit includes a compile-checked SampleMod.cs.
 
 - Api.RegisterFuel, RegisterTank, RegisterStop, RegisterEngine and RegisterBurner accept the same definitions as JSON. Register once. Api.RegisterStop accepts an optional asset directory.
 - Api.RegisterModel(id, factory) creates equipment. Api.StopCreated receives the final context. Api.Delivered reports successful custom deliveries. Api.RegisterLicense(id, predicate) takes the bare ID without custom:.

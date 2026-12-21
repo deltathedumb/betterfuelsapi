@@ -1,8 +1,24 @@
-# BetterFuelsApi 0.2.1 • developer SDK
+# BetterFuelsApi 0.3.0 • developer SDK
 
 Targeted at Derail Valley Build 99, .NET Framework 4.8 and Unity Mod Manager. The runtime consists of Info.json and BetterFuelsApi.dll. Only install the UMM archive in the game. Keep the SDK in your development workspace.
 
 Reference Mod/BetterFuelsApi.dll with Copy Local disabled. Read SDK/CREATOR.md for registration and asset conventions. The SDK includes SampleMod.cs, PumpExample.cs, BuildBetterFuelsApiBundle.cs and five JSON examples. The Unity Editor script belongs in Assets/Editor. Only a dependent mod can register definitions. No content is loaded from the API's own directory.
+
+## Changes in 0.3.0
+
+Grades with TerminalYards no longer get a cabinet each. They share the original terminal and hose. A selector knob, copied from the service point's own vehicle selector, is added directly to the right of the terminal's lever pivot block. It steps through the standard resource and the grades offered at that yard. The 0.2.4 row layout is gone, so nothing at the service point moves. Api.RegisterStock lets one mod limit yard grades to a stock it manages. A fuel in a new group (not dv.*) with TerminalYards gets one cabinet per group at those yards, beside the original terminals, with a knob when the group has several grades. Engine sound follows the fuel: automatic from its energy, or set per fuel with Fuel.EngineSound. A fuel can also bring its own fill and drain sounds (Fuel.Sounds, Api.RegisterSound). The FUEL DRAIN radio mode plays the steam locomotives' blowdown sound while draining. Every fuel now belongs to a FuelGroup (DieselGroup, CoalGroup, OilGroup, ChargeGroup, WaterGroup, SandGroup or a CustomGroup) and is a FuelGroup.FuelType; Fuel remains as the older name. Ids, groups, kinds and circuits are fixed once registered. Group settings, FuelType.Change and virtual hooks on groups and types let mods change prices, quality, sounds, labels, yards and validation. Builds previously numbered 0.3.0, 0.4.0 and 0.4.1 are now patches 0.2.2, 0.2.3 and 0.2.4, and the planned 0.5.0 is part of this release. Upgrade 0.2.4 in place. These changes compile against B99 but have not yet been tested in game.
+
+## Changes in 0.2.4
+
+Call Api.EnableRadioDrain() to add a FUEL DRAIN comms radio mode. Hold the trigger to drain the selected locomotive's tank. Dedicated cabinets now extend the native row at its own spacing, alternating between both ends. The register, hose gear and readouts beyond an end move out one bay per added cabinet. Track scenery such as the striped grate does not move. Upgrade 0.2.3 in place. These changes compile against B99 but have not yet been tested in game.
+
+## Changes in 0.2.3
+
+Assign TerminalYards to restrict a grade to dedicated green cabinets. Call Api.EnableDraining() to opt into zero-value drain orders. The runtime stays idle with no dependent mod. Build the project to produce Mod/BetterFuelsApi.dll. See SDK/CREATOR.md.
+
+## Changes in 0.2.2
+
+See SDK/CREATOR.md for optional service fluid circuits, per-livery oil modes, reservoir persistence, shared oil terminal controls and the new ServiceLife and Circuit fields. Existing grades need no changes. Game behavior and user controls come from dependent mods.
 
 ## Changes in 0.2.1
 
@@ -26,6 +42,6 @@ The script finds the Managed directory, builds into Mod and creates BetterFuelsA
 
 The B99 release build and both C# examples compiled. The offline checks used .NET 8, Harmony 2.4.2, B99 managed references and stubs for Unity native calls. No game DLLs are bundled. See tests/results.txt for individual results. Checks.cs and DeliveryCheck.cs are compiled together with the runtime sources. ReleaseSmoke.cs is a separate executable referencing the release DLL. Tests require a managed test environment with Unity native calls stubbed out. They do not run as UMM plugins.
 
-The standalone checks load the API with a legacy Packs folder present. They check that no GUI, update callback, content or game hooks appear. The integration checks then register a tank, burner, engine and two stops in sequence. Only station registration starts the service-point update callback. DeliveryCheck uses an approved test row to exercise the native resource purchase event and save round trip.
+The standalone checks load the API with a legacy Packs folder present. They check that no GUI, update callback, content or game hooks appear. The integration checks then register a tank, burner, engine and two stops in sequence. Full stops and fixed-grade cabinets share one update callback. DeliveryCheck uses an approved test row to exercise the native resource purchase event and save round trip.
 
 Live B99 testing is still needed for placement, hands-on interaction, payment, receipts, vehicle dynamics and compatibility with other mods. Test a spare save with and without the dependent mod. Check licenses, cancellation, several cars, tank restoration and clearing the platform before releasing your mod.

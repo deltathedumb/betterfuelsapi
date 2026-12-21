@@ -13,7 +13,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="src/*.cs"/>
-    <Reference Include="0Harmony;UnityModManager;Assembly-CSharp;DV.ThingTypes;DV.Utils;DV.Common;DV.RailTrack;DV.Simulation;DV.Inventory;DV.Interaction;DV.CabControls.Spec;DV.LayeredAudio;Unity.TextMeshPro;Newtonsoft.Json;WorldStreamer;UnityEngine;UnityEngine.CoreModule;UnityEngine.PhysicsModule;UnityEngine.AssetBundleModule;UnityEngine.AnimationModule;UnityEngine.AudioModule;UnityEngine.TextRenderingModule;UnityEngine.UI;UnityEngine.UIModule;UnityEngine.ParticleSystemModule">
+    <Reference Include="0Harmony;UnityModManager;Assembly-CSharp;DV.ThingTypes;DV.Utils;DV.Common;DV.RailTrack;DV.Simulation;DV.Inventory;DV.Interaction;DV.CabControls.Spec;DV.LayeredAudio;Unity.TextMeshPro;Newtonsoft.Json;WorldStreamer;UnityEngine;UnityEngine.CoreModule;UnityEngine.PhysicsModule;UnityEngine.AssetBundleModule;UnityEngine.AnimationModule;UnityEngine.AudioModule;UnityEngine.UnityWebRequestModule;UnityEngine.UnityWebRequestAudioModule;UnityEngine.TextRenderingModule;UnityEngine.UI;UnityEngine.UIModule;UnityEngine.ParticleSystemModule">
       <Private>false</Private>
     </Reference>
   </ItemGroup>

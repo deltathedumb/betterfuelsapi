@@ -1,3 +1,4 @@
+using FuelType = BetterFuelsApi.FuelGroup.FuelType;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -25,7 +26,7 @@ namespace BetterFuelsApi
 
     public static partial class Api
     {
-        internal static readonly Dictionary<string,Fuel> Fuels = new Dictionary<string,Fuel>();
+        internal static readonly Dictionary<string,FuelType> Fuels = new Dictionary<string,FuelType>();
         internal static readonly Dictionary<string,Stop> Stops = new Dictionary<string,Stop>();
         internal static readonly Dictionary<string,Func<StopContext,GameObject>> Models = new Dictionary<string,Func<StopContext,GameObject>>();
         static readonly Dictionary<string,Func<bool>> Checks = new Dictionary<string,Func<bool>>();
@@ -34,9 +35,21 @@ namespace BetterFuelsApi
         internal const string SaveKey="net.pixelateddream.BetterFuelsApi.v1";
         public static event Action<StopContext,TrainCar,float> Delivered;
         public static event Action<StopContext> StopCreated;
-        public static IEnumerable<Fuel> RegisteredFuels => Fuels.Values;
-        public static Fuel GetFuel(string id) => Fuels.TryGetValue(id,out var f)?f:null;
-        public static void RegisterFuel(Fuel f) { f.Check(); if(f.Group!=null) Main.Sharing(); Fuels.Add(f.Id,f); }
+        public static IEnumerable<FuelType> RegisteredFuels => Fuels.Values;
+        public static FuelType GetFuel(string id) => Fuels.TryGetValue(id,out var f)?f:null;
+        // Register a fuel type. Its group is created as a CustomGroup if no mod registered it first.
+        public static void RegisterFuel(FuelType f)
+        {
+            if(f==null)throw new ArgumentNullException(nameof(f));
+            if(f.Registered || Fuels.ContainsKey(f.Id??""))throw new ArgumentException("Duplicate fuel "+f.Id);
+            bool created=f.Group!=null && GetGroup(f.Group)==null;
+            EnsureGroup(f);
+            try { f.Check(); }
+            catch { if(created)Groups.Remove(f.Group); throw; }
+            Fuels.Add(f.Id,f);
+            f.Registered=true;
+            Main.ForFuel(f);
+        }
         public static void RegisterStop(Stop s,string assetFolder=null)
         {
             if (!s.Enabled) return;
@@ -94,7 +107,8 @@ namespace BetterFuelsApi
                 if(!engineIds.Add(l)) throw new ArgumentException("Duplicate engine spec "+l);
             foreach(var e in p.Engines) RegisterEngine(e);
             foreach(var b in p.Burners) RegisterBurner(b);
-            foreach(var f in p.Fuels) RegisterFuel(f);
+            foreach(var g in p.Groups) RegisterFuelGroup(g);
+            foreach(var f in p.Fuels) { f.Folder=folder; RegisterFuel(f); }
             foreach(var t in p.Tanks) RegisterTank(t);
             foreach(var s in p.Stops) RegisterStop(s,folder);
         }
@@ -172,6 +186,18 @@ namespace BetterFuelsApi
             return AttachTank(car,fuelId,spec.Capacity,spec.Initial);
         }
         public static float Consume(TrainCar car,string fuelId,float units) => GetTank(car,fuelId)?.Consume(units)??0;
+        // Every configured or runtime-attached custom tank on one car, ordered by fuel ID.
+        internal static List<Tank> TanksOf(TrainCar car)
+        {
+            var list=new List<Tank>();
+            if (!car) return list;
+            if (car.carLivery && Specs.TryGetValue(car.carLivery.id,out var configs))
+                foreach (var id in configs.Keys) { var t=GetTank(car,id); if (t!=null) list.Add(t); }
+            if (Cars.TryGetValue(car,out var state))
+                foreach (var t in state.Active.Values) if (!list.Contains(t)) list.Add(t);
+            list.Sort((a,b)=>string.CompareOrdinal(a.Fuel.Id,b.Fuel.Id));
+            return list;
+        }
         static void ReadAmount(JObject data,Tank tank)
         {
             var token=data[tank.Fuel.Id];

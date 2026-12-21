@@ -1,3 +1,4 @@
+using FuelType = BetterFuelsApi.FuelGroup.FuelType;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -62,7 +63,7 @@ namespace BetterFuelsApi
         sealed class Coal
         {
             internal EngineSpec Spec;
-            internal Fuel Profile;
+            internal FuelType Profile;
             internal bool Igniting;
         }
         static readonly ConditionalWeakTable<Firebox,Coal> Coals=new ConditionalWeakTable<Firebox,Coal>();
@@ -121,7 +122,7 @@ namespace BetterFuelsApi
             }
         }
 
-        internal static float EquivalentUnits(Fuel f,EngineSpec spec) =>
+        internal static float EquivalentUnits(FuelType f,EngineSpec spec) =>
             f.Combustible ? f.MJPerUnit*f.Efficiency/(spec.ReferenceMJ*Math.Min(f.PowerRatio,spec.MaxPowerRatio)) : 0;
         sealed class Drive
         {

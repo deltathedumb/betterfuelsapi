@@ -30,6 +30,13 @@ PASS no implicit stations
 PASS no default UI, polling or equipment
 PASS bundle requires a caller asset directory
 PASS duplicate registration blocked
+PASS per-livery oil supply mode
+PASS conflicting oil mode rejected
+PASS circuit fill and life
+PASS foreign circuit rejected on load
+PASS restore respects smaller fluid capacity
+PASS invalid oil life rejected
+PASS fluid circuit cannot burn as fuel
 PASS shared grade activates no placement or UI
 PASS locked grade rejected
 PASS license unlocks grade
@@ -78,8 +85,8 @@ PASS B99 GetBoughtResource event delivers and resets
 PASS delivery cannot replay
 PASS custom tank save round trip
 PASS smaller replacement tank clamps
-60 checks passed.
-BetterFuelsApi, Version=0.2.1.0, Culture=neutral, PublicKeyToken=null
+67 checks passed.
+BetterFuelsApi, Version=0.4.0.0, Culture=neutral, PublicKeyToken=null
 PASS dependency load
 PASS no standalone UI or update callbacks
 PASS zero standalone patches or content, legacy Packs ignored

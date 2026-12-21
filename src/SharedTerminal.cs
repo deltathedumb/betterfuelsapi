@@ -1,3 +1,4 @@
+using FuelType = BetterFuelsApi.FuelGroup.FuelType;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,7 +12,7 @@ namespace BetterFuelsApi
 {
     public static partial class Api
     {
-        public static IEnumerable<Fuel> GetFuelGroup(string group) =>
+        public static IEnumerable<FuelType> GetFuelGroup(string group) =>
             Fuels.Values.Where(f=>group!=null && f.Group==group);
         public static SharedTerminal GetSharedTerminal(LocoResourceModule m) =>
             !ReferenceEquals(m,null) && SharedTerminal.Index.TryGetValue(m,out var value)?value:null;
@@ -20,13 +21,29 @@ namespace BetterFuelsApi
     }
 
     // One selection per physical module, shared by its entire basket.
-    public sealed class SharedTerminal
+    public sealed partial class SharedTerminal
     {
         internal static readonly ConditionalWeakTable<LocoResourceModule,SharedTerminal> Index=new ConditionalWeakTable<LocoResourceModule,SharedTerminal>();
         static readonly List<WeakReference<SharedTerminal>> live=new List<WeakReference<SharedTerminal>>();
         [ThreadStatic] internal static SharedTerminal InProgress;
         readonly Binding custom;
         string originalLabel;
+        bool authorized;
+        // True only for pre-0.3.0 fixed-grade cabinet copies, which are no longer created.
+        public bool Dedicated {get;}
+        string yard;
+        // Nearest station yard of this service point. Empty until stations have loaded.
+        public string Yard
+        {
+            get
+            {
+                if(string.IsNullOrEmpty(yard) && Station && Station.pitstop)yard=Locations.Yard(Station.pitstop.transform.position);
+                return yard??"";
+            }
+        }
+        // A yard-assigned grade is selected: it is sold under the fixed-cabinet checks.
+        internal bool Guarded => Dedicated || Api.GetFuel(SelectedId)?.Dedicated==true;
+        internal static readonly ConditionalWeakTable<LocoResourceModule,FuelType> FixedGrades=new ConditionalWeakTable<LocoResourceModule,FuelType>();
         public LocoResourceModule Module {get;}
         public PitStopStation Station {get;}
         public string Group {get;}
@@ -41,13 +58,16 @@ namespace BetterFuelsApi
             get
             {
                 yield return DefaultId;
-                foreach(var x in Api.GetFuelGroup(Group)) if(x.Id!=DefaultId) yield return x.Id;
+                if(Dedicated)yield break;
+                foreach(var x in Api.GetFuelGroup(Group))
+                    if(x.Id!=DefaultId && (!x.Dedicated || x.OfferedAt(Yard))) yield return x.Id;
             }
         }
         internal SharedTerminal(LocoResourceModule m,PitStopStation s,string group,Binding owner)
         {
             Module=m; Station=s; Group=group; custom=owner;
-            DefaultId=SelectedId=owner?.initial.Id??group;
+            Dedicated=FixedGrades.TryGetValue(m,out var fixedFuel);
+            DefaultId=SelectedId=fixedFuel?.Id??owner?.initial.Id??group;
         }
         internal static SharedTerminal[] Snapshot()
         {
@@ -60,18 +80,20 @@ namespace BetterFuelsApi
             }
             return items.ToArray();
         }
-        internal static string Reject(string id,string group,string original,bool pending)
+        internal static string Reject(string id,string group,string original,bool pending,string yard=null)
         {
             if(pending)return "Pay or cancel the current order first";
-            if(id==null || (id!=original && Api.GetFuel(id)?.Group!=group))return "Incompatible fuel group";
+            var f=id==null?null:Api.GetFuel(id);
+            if(id==null || (id!=original && (f?.Group!=group || (f.Dedicated && !f.OfferedAt(yard)))))return "Incompatible fuel group";
             return Api.MissingLicense(id);
         }
         public bool TrySelect(string id,out string reason)
         {
+            if(Dedicated){reason="This terminal sells one grade";return false;}
             if(!Module || !Station || Api.GetSharedTerminal(Module)!=this || !Station.pitstop || !Station.pitstop.IsOccupied || !Car || BasePrice<0)
             {reason="No vehicle at this terminal";return false;}
-            if(Native && Module.AbsoluteMaxValue<=0){reason="Vehicle has no matching container";return false;}
-            reason=Reject(id,Group,DefaultId,HasBasket);
+            if(Native && !Supports(id)){reason="Vehicle has no matching container";return false;}
+            reason=Reject(id,Group,DefaultId,HasBasket,Yard);
             if(reason!=null)return false;
             if(custom!=null && Api.GetTank(Car,id)==null){reason="No compatible tank";return false;}
             Set(id);
@@ -79,15 +101,31 @@ namespace BetterFuelsApi
         }
         void Set(string id)
         {
+            bool circuitChange=Native && (SelectedCircuit!=null || Api.GetFuel(id)?.Circuit!=null);
             SelectedId=id;
+            chosenFor=id==DefaultId?null:Car;
             if(custom!=null)custom.fuel=Api.GetFuel(id);
             if(BasePrice>=0 && Module && Station && Station.pitstop.IsOccupied)
             {
                 Module.UpdateResourcePricePerUnit(Car,BasePrice);
-                if(custom!=null)Station.DisplayLatestCarParamsReport(false);
+                if(custom!=null || circuitChange)Station.DisplayLatestCarParamsReport(false);
             }
         }
         void Reset() => RestoreDefault(true);
+        // The pit runs CarExit then CarEnter whenever a car's trigger re-enters, even for a car that never
+        // left. Keep the chosen grade for the same car and go back to the standard resource for another.
+        TrainCar chosenFor;
+        bool left;
+        void Exited(){ left=true; }
+        void Entered()
+        {
+            if(!left)return;
+            left=false;
+            if(SelectedId==DefaultId)return;
+            var car=Car;
+            if(car && ReferenceEquals(car,chosenFor) && Reject(SelectedId,Group,DefaultId,false,Yard)==null)return;
+            Reset();
+        }
         void RestoreDefault(bool connected)
         {
             if(SelectedId==DefaultId)return;
@@ -104,8 +142,7 @@ namespace BetterFuelsApi
             }
             if(Module && originalLabel!=null)Module.resourceTypeText.text=originalLabel;
         }
-        internal static float Quote(float price,Fuel grade) =>
-            grade==null || price<=0?price:grade.StockPriceFactor.HasValue?price*grade.StockPriceFactor.Value:grade.Price;
+        internal static float Quote(float price,FuelType grade) => grade==null || price<=0?price:grade.Quote(price);
 
         [HarmonyPatch(typeof(LocoResourceModule),"ConnectTo")]
         internal static class Connect
@@ -114,7 +151,8 @@ namespace BetterFuelsApi
             {
                 if(Index.TryGetValue(__instance,out var previous))
                 {
-                    if(previous.Station && previous.Station.pitstop)previous.Station.pitstop.CarExited-=previous.Reset;
+                    if(previous.Station && previous.Station.pitstop)
+                    { previous.Station.pitstop.CarExited-=previous.Exited; previous.Station.pitstop.CarEntered-=previous.Entered; }
                     previous.RestoreDefault(false);
                     Index.Remove(__instance);
                 }
@@ -135,7 +173,8 @@ namespace BetterFuelsApi
                 var t=new SharedTerminal(__instance,__0,group,binding);
                 Index.Add(__instance,t);
                 live.Add(new WeakReference<SharedTerminal>(t));
-                __0.pitstop.CarExited+=t.Reset;
+                __0.pitstop.CarExited+=t.Exited;
+                __0.pitstop.CarEntered+=t.Entered;
             }
         }
 
@@ -161,9 +200,10 @@ namespace BetterFuelsApi
                     return;
                 }
                 if(t.originalLabel==null)t.originalLabel=m.resourceTypeText.text;
-                string label=f?.Name??t.originalLabel;
+                string label=f?.Label()??t.originalLabel;
                 m.resourceTypeText.text=label;
                 m.Data.resourceName=label;
+                if(t.Guarded && t.Station.pitstop.IsOccupied)m.Data.car=t.Car;
                 if(!m.Data.resourceIcon)m.Data.resourceIcon=m.resourceType.ToV2().resourceIcon;
                 if(f==null)t.originalLabel=null;
             }
@@ -176,8 +216,19 @@ namespace BetterFuelsApi
             {
                 foreach(var module in __instance.registerModules)
                 {
-                    if(!(module is LocoResourceModule m) || !Index.TryGetValue(m,out var t) || !t.Native || t.SelectedId==t.DefaultId || !t.HasBasket)continue;
-                    if(!t.Station.pitstop.IsOccupied || Api.MissingLicense(t.SelectedId)!=null || !Api.HasLicense("general:ManualService"))
+                    if(!(module is LocoResourceModule m) || !Index.TryGetValue(m,out var t) || !t.HasBasket || Draining.Has(m))continue;
+                    if(t.Native ? (!t.Dedicated && t.SelectedId==t.DefaultId) : !t.Guarded)continue;
+                    bool valid=false;
+                    try
+                    {
+                        // A new-group cabinet's own Binding checks tanks and prices. Here: license and yard stock.
+                        valid=t.Station.pitstop.IsOccupied && Api.MissingLicense(t.SelectedId)==null &&
+                            Api.HasLicense("general:ManualService") &&
+                            (t.Native ? t.CheckDedicatedOrder() && t.PrepareFluidOrder() : t.WithinStock());
+                    }
+                    catch(Exception e){Main.WarnOnce("Invalid fluid order "+e.Message);}
+                    t.authorized=valid;
+                    if(!valid)
                     {
                         __result=false;
                         __instance.Cancel();
@@ -187,16 +238,37 @@ namespace BetterFuelsApi
                 }
                 return true;
             }
+            static void Finalizer(CashRegisterWithModules __instance)
+            {
+                if(__instance.registerModules==null)return;
+                foreach(var item in __instance.registerModules)
+                    if(item is LocoResourceModule m && Index.TryGetValue(m,out var t)){t.authorized=false;t.orders.Clear();}
+            }
         }
         [HarmonyPatch(typeof(LocoResourceModule),"GetBoughtResource")]
         internal static class Delivery
         {
-            static void Prefix(LocoResourceModule __instance,out SharedTerminal __state)
+            [HarmonyPriority(Priority.First)]
+            static bool Prefix(LocoResourceModule __instance,out SharedTerminal __state)
             {
                 __state=InProgress;
                 InProgress=Api.GetSharedTerminal(__instance);
+                if(!Draining.Has(__instance))EngineSounds.BeforeDelivery(InProgress);
+                if(InProgress?.Guarded!=true || Draining.Has(__instance))return true;
+                if(!InProgress.authorized)return false;
+                InProgress.authorized=false;
+                saleModule=__instance;saleYard=InProgress.Yard;saleId=InProgress.SelectedId;saleUnits=__instance.GetTotalUnitsInBasket();
+                return true;
             }
-            static void Finalizer(SharedTerminal __state){ InProgress=__state; }
+            // Runs only when the paid delivery itself completed without an exception.
+            static void Postfix(LocoResourceModule __instance)
+            {
+                try { EngineSounds.AfterDelivery(Api.GetSharedTerminal(__instance)); } catch(Exception e){ Main.WarnOnce("Engine sound: "+e.Message); }
+                if(!ReferenceEquals(saleModule,__instance))return;
+                saleModule=null;
+                Api.Sold(saleYard,saleId,saleUnits);
+            }
+            static void Finalizer(SharedTerminal __state){ InProgress=__state; saleModule=null; EngineSounds.Clear(); }
         }
     }
 }

@@ -1,10 +1,11 @@
+using FuelType = BetterFuelsApi.FuelGroup.FuelType;
 using System;
 using System.Collections.Generic;
 using UnityModManagerNet;
 using UnityEngine;
 using HarmonyLib;
 
-[assembly:System.Reflection.AssemblyVersion("0.2.1.0")]
+[assembly:System.Reflection.AssemblyVersion("0.3.0.0")]
 namespace BetterFuelsApi
 {
     public static class Main
@@ -49,22 +50,87 @@ namespace BetterFuelsApi
         {
             if(!active.Contains("engines"))Enable("engines",typeof(Engines.Install),typeof(Engines.CoalStart),typeof(Engines.CoalHeat),typeof(Engines.Diesel));
         }
+        internal static void Fluids()
+        {
+            Enable("fluids",typeof(SharedTerminal.ShowFluid),typeof(SharedTerminal.FillFluid));
+        }
         internal static void Sharing()
         {
             if(!active.Contains("sharing")) Enable("sharing",typeof(SharedTerminal.Connect),typeof(SharedTerminal.Cost),typeof(SharedTerminal.Payment),typeof(SharedTerminal.Delivery));
+        }
+        static bool ticking;
+        static void StartUpdate()
+        {
+            if(ticking)return;
+            mod.OnUpdate+=Update;
+            ticking=true;
+        }
+        // Turn on what a fuel type needs. Safe to repeat after a change.
+        internal static void ForFuel(FuelType f)
+        {
+            if(f.Group!=null) Sharing();
+            if(f.Dedicated) Knobs();
+            if(f.Dedicated && !Rules.Stock.ContainsKey(f.Group)) Cabinets();
+            if(f.Sounds!=null || f.EngineSound?.Loop!=null){ Sounds(); FuelAudio.Prefetch(f); }
+            if(f.Combustible) EngineSounds();
+        }
+        // Engine sound follows the fuel in the tank. Enabled with the first combustible fuel.
+        internal static void EngineSounds()
+        {
+            if(active.Contains("enginesound"))return;
+            Enable("enginesound",typeof(BetterFuelsApi.EngineSounds.Attach),typeof(BetterFuelsApi.EngineSounds.Detach),
+                typeof(BetterFuelsApi.EngineSounds.VolumeHook),typeof(BetterFuelsApi.EngineSounds.LayerLevel),
+                typeof(BetterFuelsApi.EngineSounds.SaveShares),typeof(BetterFuelsApi.EngineSounds.LoadShares));
+            BetterFuelsApi.EngineSounds.Active=true;
+            StartUpdate();
+        }
+        // Custom fill and drain sounds, only once a fuel defines them or a mod registers a clip.
+        internal static void Sounds()
+        {
+            if(!active.Contains("sounds"))Enable("sounds",typeof(FuelAudio.Terminal));
+        }
+        // One cabinet per new fuel group at each yard that sells it, beside the original terminals.
+        internal static void Cabinets()
+        {
+            GroupCabinets.Wanted=true;
+            Sharing(); Stations(); Knobs();
+        }
+        // Selector knobs for yard-assigned grades on the original terminals.
+        internal static void Knobs()
+        {
+            if(active.Contains("cabinets"))return;
+            Enable("cabinets",typeof(BetterFuelsApi.Knobs.OrderGuard),typeof(BetterFuelsApi.Knobs.Screen));
+            StartUpdate();
+        }
+        internal static void EnableDraining()
+        {
+            Enable("drain",typeof(Draining.Lever),typeof(Draining.Flow),typeof(Draining.Disconnect),typeof(Draining.Freeze),typeof(Draining.DisplayAfterRefresh),typeof(Draining.Price),typeof(Draining.Reset),typeof(Draining.Checkout),typeof(Draining.Commit));
+        }
+        // The FUEL DRAIN radio mode. One Awake hook and no polling of our own.
+        internal static void Radio()
+        {
+            if(active.Contains("radio"))return;
+            Enable("radio",typeof(CommsDrain.Inject));
+            CommsDrain.AttachLoaded();
         }
         internal static void Stations()
         {
             if(active.Contains("stations"))return;
             Enable("stations",typeof(Locations.Capture),typeof(Binding.Refresh),typeof(Binding.Price),
-                   typeof(Binding.Status),typeof(Binding.Buy),typeof(Binding.Deliver));
-            mod.OnUpdate+=Update;
+                   typeof(Binding.Status),typeof(Binding.Buy),typeof(Binding.Bought),typeof(Binding.Deliver));
+            StartUpdate();
         }
         static void Update(UnityModManager.ModEntry entry,float dt)
         {
             if(Time.realtimeSinceStartup<next)return;
             next=Time.realtimeSinceStartup+2;
+            if(active.Contains("cabinets"))
+                try { BetterFuelsApi.Knobs.Tick(); } catch(Exception e){ WarnOnce(e.ToString()); }
             try { Locations.Tick(); } catch(Exception e){ WarnOnce(e.ToString()); }
+            if(GroupCabinets.Wanted)
+                try { GroupCabinets.Tick(); } catch(Exception e){ WarnOnce(e.ToString()); }
+            if(active.Contains("enginesound"))
+                try { BetterFuelsApi.EngineSounds.Tick(); } catch(Exception e){ WarnOnce(e.ToString()); }
         }
     }
 }

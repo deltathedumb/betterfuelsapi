@@ -1,3 +1,4 @@
+using FuelType = BetterFuelsApi.FuelGroup.FuelType;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -22,38 +23,6 @@ namespace BetterFuelsApi
             foreach (var key in All.Concat(Any))
                 if (key == null || !Regex.IsMatch(key,@"^(general|job|custom):[^:\s]+$"))
                     throw new ArgumentException("Expected general:ID, job:ID or custom:ID");
-        }
-    }
-
-    public sealed class Fuel
-    {
-        public string Id, Name, Unit, Group;
-        public float? StockPriceFactor;
-        public float Price, KgPerUnit, MJPerUnit;
-        public string Kind="combustible";
-        [JsonIgnore] public bool Combustible => Kind=="combustible";
-        public float PowerRatio=1;
-        public float IgnitionC=250, SustainC=150, Efficiency=1, MaxBurnPerSecond=1, AirKgPerUnit=0;
-        public LicenseRule Licenses = new LicenseRule();
-        internal void Check()
-        {
-            Rules.Id(Id);
-            if (Group!=null) {
-                Rules.Id(Group);
-                if (Group.StartsWith("dv.") && !Rules.Stock.ContainsKey(Group)) throw new ArgumentException("Unknown shared slot "+Group);
-                if ((Group=="dv.diesel" || Group=="dv.coal") && !Combustible) throw new ArgumentException("Engine grades must be combustible");
-                if (Group=="dv.charge" && Kind!="electric") throw new ArgumentException("Charge requires electric fuel");
-            }
-            if(StockPriceFactor.HasValue && !Rules.Positive(StockPriceFactor.Value))throw new ArgumentException("Invalid stock price factor");
-            if ((Kind!="combustible" && Kind!="electric" && Kind!="inert") || (Combustible && !Rules.Positive(MJPerUnit)) || !Rules.Positive(PowerRatio)) throw new ArgumentException("Invalid fuel kind, energy or power ratio");
-            if (Id.StartsWith("dv.",StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(Name)
-                || string.IsNullOrWhiteSpace(Unit) || !Rules.Positive(Price) ||
-                !Rules.NonNegative(KgPerUnit) || !Rules.NonNegative(MJPerUnit)
-                || !Rules.Finite(IgnitionC) || !Rules.Finite(SustainC) || SustainC>IgnitionC
-                || !Rules.Positive(Efficiency) || Efficiency>1 || !Rules.Positive(MaxBurnPerSecond)
-                || !Rules.NonNegative(AirKgPerUnit))
-                throw new ArgumentException("Invalid fuel or reserved dv. prefix: "+Id);
-            Licenses.Check();
         }
     }
 
@@ -116,6 +85,7 @@ namespace BetterFuelsApi
         internal static readonly Dictionary<string,ResourceType> Stock = new Dictionary<string,ResourceType>{
             {"dv.diesel",ResourceType.Fuel},{"dv.water",ResourceType.Water},{"dv.coal",ResourceType.Coal},
             {"dv.charge",ResourceType.ElectricCharge},{"dv.oil",ResourceType.Oil},{"dv.sand",ResourceType.Sand}};
+        internal static bool ValidLife(float q)=>q>=.1f && q<=4f;
         internal static void Id(string s)
         {
             if (s==null || !Regex.IsMatch(s,@"^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}\z"))
@@ -141,6 +111,7 @@ namespace BetterFuelsApi
 
     internal sealed class Pack
     {
+        public CustomGroup[] Groups = Array.Empty<CustomGroup>();
         public Fuel[] Fuels = Array.Empty<Fuel>();
         public TankSpec[] Tanks = Array.Empty<TankSpec>();
         public EngineSpec[] Engines=Array.Empty<EngineSpec>();
@@ -152,7 +123,8 @@ namespace BetterFuelsApi
                 MissingMemberHandling=MissingMemberHandling.Error,TypeNameHandling=TypeNameHandling.None,
                 MaxDepth=24,CheckAdditionalContent=true});
             if (pack==null) throw new InvalidDataException("Empty pack");
-            foreach (var f in pack.Fuels) f.Check();
+            // Fuels of a group declared in the same pack are checked when they are registered.
+            foreach (var f in pack.Fuels) if(f.Group==null || Api.GetGroup(f.Group)!=null || f.Group.StartsWith("dv.")) f.Check();
             foreach (var e in pack.Engines) e.Check();
             foreach (var b in pack.Burners) b.Check();
             foreach (var t in pack.Tanks) t.Check();
@@ -163,14 +135,14 @@ namespace BetterFuelsApi
 
     public sealed class Tank
     {
-        public Fuel Fuel {get;}
+        public FuelType Fuel {get;}
         public float Capacity {get;}
         internal double precise;
         public float Amount => (float)precise;
         public float Free => (float)(Capacity-precise);
         public float MassKg => Amount*Fuel.KgPerUnit;
         public float EnergyMJ => Amount*Fuel.MJPerUnit;
-        internal Tank(Fuel fuel,float capacity,float amount)
+        internal Tank(FuelType fuel,float capacity,float amount)
         {
             if (!Rules.Positive(capacity)||!Rules.NonNegative(amount)) throw new ArgumentException("Invalid tank");
             Fuel=fuel; Capacity=capacity; Restore(amount);

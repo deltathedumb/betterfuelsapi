@@ -1,3 +1,4 @@
+using FuelType = BetterFuelsApi.FuelGroup.FuelType;
 using System.Runtime.CompilerServices;
 using DV.Simulation.Cars;
 using HarmonyLib;

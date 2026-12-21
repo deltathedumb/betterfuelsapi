@@ -42,6 +42,9 @@ class Smoke
             Verify(Hooks()==18 && entry.OnUpdate?.GetInvocationList().Length==1 && entry.OnGUI==null,"two stops share one update callback and all 18 methods bind");
             Api.RegisterFuel(new Fuel{Id="author.b20",Name="B20",Unit="L",MJPerUnit=35,Price=2,Group="dv.diesel"});
             Verify(Hooks()==20 && entry.OnUpdate.GetInvocationList().Length==1 && entry.OnGUI==null,"shared grades compose with custom stations without extra polling");
+            Api.EnableRadioDrain();
+            Api.EnableRadioDrain(5);
+            Verify(Hooks()==21 && entry.OnUpdate.GetInvocationList().Length==1 && entry.OnGUI==null,"radio drain adds one radio hook and no polling");
         }
         finally {Directory.Delete(dir,true);}
     }

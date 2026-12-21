@@ -2,7 +2,7 @@
   "Id": "BetterFuelsApi",
   "DisplayName": "BetterFuelsApi",
   "Author": "Pixelated Dream",
-  "Version": "0.2.1",
+  "Version": "0.3.0",
   "ManagerVersion": "0.27.0",
   "AssemblyName": "BetterFuelsApi.dll",
   "EntryMethod": "BetterFuelsApi.Main.Load"

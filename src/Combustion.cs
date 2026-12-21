@@ -1,3 +1,4 @@
+using FuelType = BetterFuelsApi.FuelGroup.FuelType;
 using System;
 using System.Linq;
 namespace BetterFuelsApi

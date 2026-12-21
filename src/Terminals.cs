@@ -1,3 +1,4 @@
+using FuelType = BetterFuelsApi.FuelGroup.FuelType;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -17,22 +18,28 @@ namespace BetterFuelsApi
     {
         internal static readonly ConditionalWeakTable<LocoResourceModule,Binding> Modules=new ConditionalWeakTable<LocoResourceModule,Binding>();
         internal static readonly ConditionalWeakTable<PitStopStation,Binding> Stations=new ConditionalWeakTable<PitStopStation,Binding>();
-        internal static readonly ConditionalWeakTable<CashRegisterWithModules,Binding> Registers=new ConditionalWeakTable<CashRegisterWithModules,Binding>();
+        // A register can serve several custom terminals: a custom stop's own, or new-group cabinets beside native ones.
+        internal static readonly ConditionalWeakTable<CashRegisterWithModules,List<Binding>> Registers=new ConditionalWeakTable<CashRegisterWithModules,List<Binding>>();
         readonly StopContext c;
         readonly Stop s;
-        internal readonly Fuel initial;
-        internal Fuel fuel;
+        internal readonly FuelType initial;
+        internal FuelType fuel;
         string SelectedId => fuel?.Id??s.Fuel;
         readonly LocoParameterData view=new LocoParameterData(0,0);
         readonly LocoResourceModule m;
         string blocked;
         readonly Dictionary<CarPitStopParametersBase, CashRegisterModule.CashRegisterModuleData> approved=
             new Dictionary<CarPitStopParametersBase, CashRegisterModule.CashRegisterModuleData>();
-        internal Binding(StopContext ctx)
+        internal Binding(StopContext ctx,bool cabinet=false)
         {
             c=ctx; s=c.Definition; m=c.Terminal; initial=fuel=Api.GetFuel(s.Fuel);
-            Modules.Add(m,this); Stations.Add(c.Station,this); Registers.Add(c.Register,this);
+            Modules.Add(m,this);
+            if(!cabinet)Stations.Add(c.Station,this);
+            var list=Registers.GetValue(c.Register,_=>new List<Binding>());
+            list.RemoveAll(x=>!x.m);
+            list.Add(this);
         }
+        internal bool CanDrain(TrainCar car)=>Lock()==null && Interlock(car)==null;
         string Lock()
         {
             var key=Api.MissingLicense(SelectedId)??s.Licenses.Missing(Api.HasLicense);
@@ -47,7 +54,7 @@ namespace BetterFuelsApi
         {
             if(fuel!=null)
             {
-                var text=fuel.Name+" ("+fuel.Unit+")";
+                var text=fuel.Label()+" ("+fuel.Unit+")";
                 m.resourceTypeText.text=text;
                 m.Data.resourceName=text;
             }
@@ -116,7 +123,7 @@ namespace BetterFuelsApi
             static void Prefix(LocoResourceModule __instance,ref float __1)
             {
                 if(Modules.TryGetValue(__instance,out var b))
-                    __1=(b.s.Price??b.fuel?.Price??__1)*b.s.PriceMultiplier;
+                    __1=(b.s.Price??(b.fuel!=null?b.fuel.Quote(__1):__1))*b.s.PriceMultiplier;
             }
             static void Postfix(LocoResourceModule __instance)
             { if(Modules.TryGetValue(__instance,out var b)) b.Display(); }
@@ -141,19 +148,41 @@ namespace BetterFuelsApi
         {
             static bool Prefix(CashRegisterWithModules __instance,ref bool __result)
             {
-                if(!Registers.TryGetValue(__instance,out var b))return true;
-                try { if(b.Checkout(Rows(b.m))) return true; }
-                catch(Exception ex){ Main.WarnOnce(ex.ToString()); }
-                b.approved.Clear();
-                __result=false;
-                __instance.Cancel();
-                Main.WarnOnce("Basket cancelled before payment at "+b.s.Id+". Check license, selection and capacity.");
-                return false;
+                if(!Registers.TryGetValue(__instance,out var list))return true;
+                foreach(var b in list.ToArray())
+                {
+                    if(!b.m || Draining.Has(b.m))continue;
+                    bool ok=false;
+                    try { ok=b.Checkout(Rows(b.m)); }
+                    catch(Exception ex){ Main.WarnOnce(ex.ToString()); }
+                    if(ok)continue;
+                    foreach(var x in list)x.approved.Clear();
+                    __result=false;
+                    __instance.Cancel();
+                    Main.WarnOnce("Basket cancelled before payment at "+b.s.Id+". Check license, selection and capacity.");
+                    return false;
+                }
+                return true;
             }
             static void Finalizer(CashRegisterWithModules __instance)
             {
-                if(Registers.TryGetValue(__instance,out var b)) b.approved.Clear();
+                if(Registers.TryGetValue(__instance,out var list)) foreach(var b in list)b.approved.Clear();
             }
+        }
+        // The module whose paid basket is being delivered. Several terminals of one resource type can share a
+        // station, so the delivery belongs to the module that raised it, not to the station.
+        [ThreadStatic] static bool delivering;
+        [ThreadStatic] static Binding current;
+        [HarmonyPatch(typeof(LocoResourceModule),"GetBoughtResource")]
+        internal static class Bought
+        {
+            static void Prefix(LocoResourceModule __instance,out (bool,Binding) __state)
+            {
+                __state=(delivering,current);
+                delivering=true;
+                Modules.TryGetValue(__instance,out current);
+            }
+            static void Finalizer((bool,Binding) __state){ (delivering,current)=__state; }
         }
         // Called by the original GetBoughtResource, after DV has charged and printed a receipt.
         [HarmonyPatch(typeof(PitStopStation),"UpdateParameter")]
@@ -161,7 +190,10 @@ namespace BetterFuelsApi
         {
             static bool Prefix(PitStopStation __instance,CarPitStopParametersBase __0,ResourceType __1,float __2)
             {
-                if (!Stations.TryGetValue(__instance,out var b) || b.fuel==null || __1!=b.m.resourceType) return true;
+                Binding b;
+                if(delivering)b=current;
+                else Stations.TryGetValue(__instance,out b);
+                if (b==null || b.fuel==null || __1!=b.m.resourceType) return true;
                 if(!b.approved.TryGetValue(__0,out var row) || row.unitsToBuy!=__2) return false;
                 b.approved.Remove(__0);
                 var car=row.car;

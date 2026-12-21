@@ -8,7 +8,23 @@ BetterFuelsApi lets mod developers add custom fuels, fuel tanks and service poin
 
 Developers can reuse the original hoses, coal funnels, water pipes and charging cables or supply their own models and controls. They can also set prices, require licenses and adjust how much energy a fuel stores, when it ignites and how quickly it burns. A higher-priced grade might last longer under the same load or deliver more power at full throttle.
 
-**New in 0.2.1**
+**New in 0.3.0**
+
+Extra grades no longer need their own cabinets. Each original terminal gets a selector knob to the right of its lever. Turn it to choose the standard resource or one of the grades sold at that yard, then fill with the same hose as usual. Fuels in a new group, such as fuel oil, get their own cabinet next to the original terminals. Engines sound different on different fuels: weaker fuels run deeper and louder, stronger ones higher and smoother, and a fuel can set its own engine sound. Fuels can also bring fill and drain sounds, and the radio drain plays the steam locomotives' blowdown sound.
+
+**New in 0.2.4**
+
+Mods can add a FUEL DRAIN mode to the comms radio. Point at a locomotive or tender, press to select it, choose a tank with the radio's arrow buttons and hold the trigger to drain it. Extra grade cabinets now line up with the original cabinets at both ends of the row, and the register and hose move aside to make room.
+
+**New in 0.2.3**
+
+Developers can place a separate green cabinet for a specific grade at selected yards. It uses the service point's existing equipment, vehicle selector and register. Mods can also enable zero-value drain orders. Canceling the order leaves the tank untouched.
+
+**New in 0.2.2**
+
+Locomotive authors can request a shared oil supply, an independent hydraulic reservoir or automatic fallback. Dependent mods can add service oils with different prices, useful life and license rules through a single existing oil terminal.
+
+**Shared terminals**
 
 Mods can offer several fuel grades through one existing hose or coal funnel. The original fuel stays available. The dependent mod supplies the grade selector.
 

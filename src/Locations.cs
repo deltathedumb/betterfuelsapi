@@ -1,3 +1,4 @@
+using FuelType = BetterFuelsApi.FuelGroup.FuelType;
 using System;
 using System.Linq;
 using System.Collections.Generic;
@@ -46,7 +47,7 @@ namespace BetterFuelsApi
             while(t && t!=until){names.Push(t.name);t=t.parent;}
             return string.Join("/",names);
         }
-        static string Yard(Vector3 at)
+        internal static string Yard(Vector3 at)
         {
             if(StationController.allStations==null)return "";
             var near=StationController.allStations.Where(x=>x&&x.stationInfo!=null).OrderBy(x=>(x.transform.position-at).sqrMagnitude).FirstOrDefault();
@@ -64,7 +65,7 @@ namespace BetterFuelsApi
         }
 
         // Use the smallest subtree containing a complete service point. Never clone a whole yard.
-        static Transform FindRoot(PitStopStation station)
+        internal static Transform FindRoot(PitStopStation station)
         {
             var pit=station.pitstop;
             var mods=station.locoResourceModules.resourceModules;
@@ -95,7 +96,7 @@ namespace BetterFuelsApi
             }
             throw new Exception("No isolated service-point subtree at "+PathOf(station.transform));
         }
-        static GameObject InactiveClone(Transform root,Transform parent)
+        internal static GameObject InactiveClone(Transform root,Transform parent)
         {
             var stage=new GameObject("BetterFuelsApi staging");
             stage.SetActive(false);
@@ -111,7 +112,7 @@ namespace BetterFuelsApi
         }
         // A control specification creates its own runtime joint and implementation in Awake.
         // A late snapshot may already have those generated components on it.
-        static void CleanControls(GameObject copy)
+        internal static void CleanControls(GameObject copy)
         {
             foreach(var spec in copy.GetComponentsInChildren<ControlSpec>(true))
             {
@@ -143,7 +144,21 @@ namespace BetterFuelsApi
             if(!Api.Stops.Values.Any(t.Matches))return;
             t.Root=FindRoot(source);
             t.Snapshot=InactiveClone(t.Root,t.Root.parent);
-            try { CleanControls(t.Snapshot); } catch {Object.Destroy(t.Snapshot); throw;}
+            try
+            {
+                // Cabinets added for new groups are not part of the template.
+                var extra=t.Snapshot.GetComponentsInChildren<GroupCabinet>(true);
+                if(extra.Length>0)
+                {
+                    foreach(var c in extra)Object.DestroyImmediate(c.gameObject);
+                    var st=t.Snapshot.GetComponentInChildren<PitStopStation>(true);
+                    st.locoResourceModules.resourceModules=st.locoResourceModules.resourceModules.Where(x=>x).ToArray();
+                    foreach(var r in t.Snapshot.GetComponentsInChildren<CashRegisterWithModules>(true))
+                        r.registerModules=r.registerModules.Where(x=>x).ToArray();
+                }
+                CleanControls(t.Snapshot);
+            }
+            catch {Object.Destroy(t.Snapshot); throw;}
             t.Snapshot.name="BetterFuelsApi inactive template";
             t.Snapshot.AddComponent<CreatedStop>();
             Templates.Add(t);
