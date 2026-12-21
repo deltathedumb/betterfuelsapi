@@ -1,0 +1,14 @@
+{
+  "Fuels":[{"Id":"demo.pellets","Name":"PELLETS","Unit":"kg","Price":1.7,"KgPerUnit":1,
+    "MJPerUnit":21,"Efficiency":0.9,"IgnitionC":350,"SustainC":210,"MaxBurnPerSecond":0.12,"AirKgPerUnit":7}],
+  "Tanks":[{"Liveries":["YOUR_STEAM_LIVERY"],"Fuel":"demo.pellets","Capacity":500}],
+  "Burners":[{"Liveries":["YOUR_STEAM_LIVERY"],"Priority":["demo.pellets"],"MaxKW":1800,"FeedPerSecond":0.12}],
+  "Stops":[{
+    "Id":"demo.pelletTower","Fuel":"demo.pellets","Template":"Coal",
+    "Yard":"HB","Offset":[0,0,-25],"Equipment":"ray","Rate":20,
+    "Bundle":"pellets.bundle","Prefab":"assets/pellets/tower.prefab",
+    "ModelOffset":[-3,0,0],"ModelRotation":[0,90,0],"Scale":1,
+    "RayOrigin":"Arm/Outlet","RayLength":5,"FlowObject":"Arm/Stream",
+    "Licenses":{"Any":["general:S060","general:SH282"]}
+  }]
+}

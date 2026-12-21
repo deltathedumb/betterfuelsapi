@@ -1,0 +1,5 @@
+{
+  "Fuels":[{"Id":"demo.localCoal","Name":"LOCAL COAL","Unit":"kg","Price":1.2,"KgPerUnit":1,
+     "MJPerUnit":28,"Efficiency":0.96,"IgnitionC":440,"SustainC":160,"MaxBurnPerSecond":4}],
+  "Engines":[{"Liveries":["YOUR_COAL_LIVERY"],"CoalProfile":"demo.localCoal","CoalIgniterC":650}]
+}

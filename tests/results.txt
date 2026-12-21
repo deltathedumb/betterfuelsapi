@@ -1,0 +1,93 @@
+PASS invalid quantities
+PASS tank mass and energy
+PASS no overfill
+PASS cold start blocked
+PASS ignition and energy balance
+PASS hot sustained burn
+PASS flameout
+PASS air limited
+PASS burn rate limited
+PASS pump limited
+PASS pause and invalid demand
+PASS premium range at equal load
+PASS premium peak output
+PASS charging cannot burn
+PASS inert cannot burn
+PASS starvation
+PASS small draws on a large tank
+PASS mandatory license
+PASS alternative licenses
+PASS custom licenses fail closed
+PASS typo rejected
+PASS stock IDs protected
+PASS asset path
+PASS diesel energy conversion
+PASS diesel power cap with consumption cost
+PASS inert engine input excluded
+PASS per-car save retains native and unregistered data
+PASS pooled car cleanup
+PASS no implicit stations
+PASS no default UI, polling or equipment
+PASS bundle requires a caller asset directory
+PASS duplicate registration blocked
+PASS shared grade activates no placement or UI
+PASS locked grade rejected
+PASS license unlocks grade
+PASS incompatible terminal rejected
+PASS pending basket protected
+PASS native pricing and free service
+PASS unknown native group rejected
+PASS electric coal rejected
+PASS Coal-Profile.json
+PASS Custom-Spout.json
+PASS Diesel-Grades.json
+PASS S040-Oil.json
+PASS Stock-Stops.json
+PASS resolved demo.pelletTower
+PASS resolved demo.plus
+PASS resolved pd.hb.oil
+PASS resolved pd.hb.plus
+PASS resolved demo.diesel
+PASS resolved demo.charge
+PASS resolved demo.coal
+PASS resolved demo.water
+BOUND LocoResourceModule.ConnectTo
+BOUND LocoResourceModule.UpdateResourcePricePerUnit
+BOUND CashRegisterWithModules.Buy
+BOUND LocoResourceModule.GetBoughtResource
+BOUND SimController.Initialize
+BOUND Firebox.CheckIgnition
+BOUND Firebox.SimulateCombustion
+BOUND DieselEngineDirect.Tick
+BOUND DieselEngineDirectDrive.Tick
+BOUND DieselEnginePowerSource.Tick
+BOUND Firebox.Tick
+BOUND CarsSaveManager.GetCarSaveData
+BOUND CarsSaveManager.RestoreCarState
+BOUND TrainCar.PrepareForDestroy
+BOUND TrainMassController.SetResourceContainerController
+BOUND ResourceContainerController.GetResourcesMass
+BOUND PitStopStation.OnEnable
+BOUND LocoResourceModule.UpdateResourceModule
+BOUND LocoResourceModule.UpdateStatusText
+BOUND PitStopStation.UpdateParameter
+PASS Harmony binding
+PASS native basket alone delivers nothing
+PASS unapproved delivery ignored
+PASS B99 GetBoughtResource event delivers and resets
+PASS delivery cannot replay
+PASS custom tank save round trip
+PASS smaller replacement tank clamps
+60 checks passed.
+BetterFuelsApi, Version=0.2.1.0, Culture=neutral, PublicKeyToken=null
+PASS dependency load
+PASS no standalone UI or update callbacks
+PASS zero standalone patches or content, legacy Packs ignored
+PASS no new files at startup
+PASS no IMGUI assembly reference
+PASS data registration needs no game patches
+PASS only tank hooks activated
+PASS steam hooks activated on demand
+PASS engine hooks activated on demand
+PASS two stops share one update callback and all 18 methods bind
+PASS shared grades compose with custom stations without extra polling

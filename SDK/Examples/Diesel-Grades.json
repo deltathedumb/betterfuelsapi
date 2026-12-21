@@ -1,0 +1,19 @@
+{
+  "Fuels": [
+    {
+      "Id":"demo.dieselPlus", "Name":"DIESEL +", "Unit":"L", "Price":4.2,
+      "KgPerUnit":0.86, "MJPerUnit":41, "Efficiency":0.98, "MaxBurnPerSecond":12,
+      "IgnitionC":300, "SustainC":190, "PowerRatio":1.08,
+      "Licenses":{"All":["job:Hazmat1"]}
+    }
+  ],
+  "Tanks":[{"Liveries":["YOUR_DIESEL_LIVERY"], "Fuel":"demo.dieselPlus", "Capacity":400}],
+  "Engines":[
+    {"Liveries":["YOUR_DIESEL_LIVERY"], "DieselPriority":["demo.dieselPlus"],
+     "ReferenceMJ":36, "CompressionC":460, "MaxPowerRatio":1.12, "Fallback":true}
+  ],
+  "Stops":[
+    {"Id":"demo.plus", "Fuel":"demo.dieselPlus", "Yard":"HB", "Template":"Fuel",
+     "Equipment":"stock", "Offset":[0,0,-22], "Rate":20, "PriceMultiplier":1.15}
+  ]
+}

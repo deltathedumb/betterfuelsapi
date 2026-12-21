@@ -1,0 +1,37 @@
+{
+  "Fuels": [
+    {
+      "Id": "pd.bunker", "Name": "FUEL OIL", "Unit": "L",
+      "Price": 2.1, "KgPerUnit": 0.92, "MJPerUnit": 35, "Efficiency": 0.86,
+      "IgnitionC": 240, "SustainC": 140, "MaxBurnPerSecond": 0.06, "AirKgPerUnit": 13
+    },
+    {
+      "Id": "pd.bunkerPlus", "Name": "OIL PLUS", "Unit": "L",
+      "Price": 3.6, "KgPerUnit": 0.94, "MJPerUnit": 39, "Efficiency": 0.95,
+      "IgnitionC": 290, "SustainC": 180, "MaxBurnPerSecond": 0.08, "AirKgPerUnit": 13.5,
+      "Licenses": { "All": ["job:Hazmat1"], "Any": ["general:S060", "general:SH282"] }
+    }
+  ],
+  "Tanks": [
+    {"Liveries":["S040-230"], "Fuel":"pd.bunker", "Capacity":220, "Initial":30},
+    {"Liveries":["S040-230"], "Fuel":"pd.bunkerPlus", "Capacity":80, "Initial":0}
+  ],
+  "Burners": [
+    {
+      "Liveries":["S040-230"], "Priority":["pd.bunkerPlus","pd.bunker"],
+      "MaxKW":2200, "Efficiency":0.78, "DefaultDemand":0.5, "ForcedAirKgPerSecond":1.1,
+      "FeedPerSecond":0.08, "PilotC":410, "FlameC":1050
+    }
+  ],
+  "Stops": [
+    {
+      "Id":"pd.hb.oil", "Fuel":"pd.bunker", "Yard":"HB", "Template":"Oil",
+      "Offset":[0,0,18], "Yaw":0, "Rate":12,
+      "Equipment":"platform", "Factory":"betterfuelsapi.pump", "ModelOffset":[-3,0,0], "FlowObject":"Flow"
+    },
+    {
+      "Id":"pd.hb.plus", "Fuel":"pd.bunkerPlus", "Yard":"HB", "Template":"Fuel",
+      "Offset":[0,0,36], "Yaw":0, "Rate":9, "Equipment":"stock"
+    }
+  ]
+}

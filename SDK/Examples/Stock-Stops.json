@@ -1,0 +1,8 @@
+{
+  "Stops": [
+    {"Id":"demo.diesel","Template":"Fuel","Fuel":"dv.diesel","Yard":"HB","Offset":[0,0,24],"Equipment":"stock"},
+    {"Id":"demo.charge","Template":"ElectricCharge","Fuel":"dv.charge","Yard":"HB","Offset":[0,0,48],"Equipment":"stock"},
+    {"Id":"demo.coal","Template":"Coal","Fuel":"dv.coal","Yard":"HB","Offset":[0,0,26],"Equipment":"stock"},
+    {"Id":"demo.water","Template":"Water","Fuel":"dv.water","Yard":"HB","Offset":[0,0,52],"Equipment":"stock"}
+  ]
+}
