@@ -103,6 +103,21 @@ namespace BetterFuelsApi
         static readonly AccessTools.FieldRef<LocoResourceModule,PitStopStation> StationOf=
             AccessTools.FieldRefAccess<LocoResourceModule,PitStopStation>("pitStopStation");
 
+        internal static string HoseId(FuelGroup.FuelType f)=>f.Hose??f.GroupInfo?.Hose;
+        const string Cable="electric-charge-cable";
+        // A terminal at this service point with the shared hose (id null) or a named one, or null.
+        internal static LocoResourceModule HoseAt(PitStopStation station,bool electric,string id)
+        {
+            var all=station && station.locoResourceModules?station.locoResourceModules.resourceModules:null;
+            return all?.FirstOrDefault(m=>
+            {
+                if(!m)return false;
+                var hose=Hose(m);
+                if(!hose || (hose.connectionTag==Cable)!=electric)return false;
+                var added=m.GetComponentInParent<GroupCabinet>();
+                return (added?added.Hose:null)==id;
+            });
+        }
         internal static PluggableObject Hose(LocoResourceModule m)=>States.TryGetValue(m,out var s)?s.Hose:m.resourceHose;
         internal static bool HasSpout(LocoResourceModule m)=>(States.TryGetValue(m,out var s)?s.Ray:m.receiverRaycastOrigin) && m.receiverRaycastLength>0;
         // Give the terminal its own equipment back, before it is copied. The feed is applied again on its next update.
@@ -111,9 +126,9 @@ namespace BetterFuelsApi
             if(!States.TryGetValue(m,out var s))return;
             Lend(m,s,true,true); s.Refusal=null; s.Next=0;
         }
-        static void Lend(LocoResourceModule m,State s,bool hose,bool spout)
+        static void Lend(LocoResourceModule m,State s,bool hose,bool spout,PluggableObject other=null)
         {
-            m.resourceHose=hose?s.Hose:null;
+            m.resourceHose=!hose?null:other?other:s.Hose;
             m.receiverRaycastOrigin=spout?s.Ray:null;
             m.bothChecksRequired=s.Both && hose && spout;
         }
@@ -135,7 +150,14 @@ namespace BetterFuelsApi
             if(feed==FuelFeed.LeverOnly){ Lend(m,s,false,false); return; }
             if(feed==FuelFeed.Terminal){ Lend(m,s,true,true); return; }
             bool hose=feed==FuelFeed.Hose;
-            if(hose?!s.Hose:!s.Ray)
+            var plug=s.Hose;
+            // A terminal the game gives no hose, such as oil, can still use the one at the service point.
+            if(hose && !plug)
+            {
+                var from=HoseAt(station,m.resourceType==DV.ThingTypes.ResourceType.ElectricCharge,null);
+                if(from)plug=Hose(from);
+            }
+            if(hose?!plug:!s.Ray)
             {
                 Lend(m,s,true,true);
                 if(m.AbsoluteMaxValue<=0)return;
@@ -143,20 +165,20 @@ namespace BetterFuelsApi
                 Main.WarnOnce(id+" needs a "+(hose?"hose":"spout")+", but the "+m.name+" terminal at "+Locations.Yard(m.transform.position)+" has none."+(s.Cabinet?"":" It works as usual."));
                 return;
             }
-            Lend(m,s,hose,!hose);
-            if(m.AbsoluteMaxValue<=0 || Filler(m,s,car,feed))return;
+            Lend(m,s,hose,!hose,plug);
+            if(m.AbsoluteMaxValue<=0 || Filler(m,s,car,feed,plug))return;
             s.Refusal="NO FILLER";
             Main.WarnOnce((car.carLivery?car.carLivery.id:car.name)+" has nowhere to connect a "+(hose?"hose":"spout")+" for "+id+
-                ". Give it a "+(hose?"fuel cap (a PlugSocket for "+s.Hose.connectionTag+")":"LocoResourceReceiver for "+m.resourceType)+
+                ". Give it a "+(hose?"fuel cap (a PlugSocket for "+plug.connectionTag+")":"LocoResourceReceiver for "+m.resourceType)+
                 ", override FuelFeedSetup, or add the car to Feeds in BetterFuels.json.");
         }
         // Whether the vehicle has the matching socket or receiver. Hatches load only while the player is near.
-        static bool Filler(LocoResourceModule m,State s,TrainCar car,FuelFeed feed)
+        static bool Filler(LocoResourceModule m,State s,TrainCar car,FuelFeed feed,PluggableObject plug)
         {
             if(ReferenceEquals(s.FillerCar,car) && s.FillerFeed==feed && Time.time<s.FillerAt+2)return s.Filler;
             s.FillerCar=car; s.FillerFeed=feed; s.FillerAt=Time.time;
             bool found=feed==FuelFeed.Hose
-                ?Parts<PlugSocket>(car).Any(x=>x.connectionTag==s.Hose.connectionTag && (string.IsNullOrEmpty(m.hoseSocketTag) || x.socketTag==m.hoseSocketTag))
+                ?Parts<PlugSocket>(car).Any(x=>x.connectionTag==plug.connectionTag && (string.IsNullOrEmpty(m.hoseSocketTag) || x.socketTag==m.hoseSocketTag))
                 :Parts<LocoResourceReceiver>(car).Any(x=>x.resourceType==m.resourceType);
             return s.Filler=found || !car.AreExternalInteractablesLoaded;
         }

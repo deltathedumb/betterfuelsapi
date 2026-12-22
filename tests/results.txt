@@ -94,6 +94,10 @@ PASS group setting used
 PASS fuel setting beats its group, bad value rolled back
 PASS FuelFeedSetup override used
 PASS a failing override falls back to the terminal
+PASS new fuels share a hose by default
+PASS a group can name its own hose
+PASS a fuel can name another, bad ID rolled back
+PASS native groups keep their terminal's hose
 PASS CCL pack overrides a group for its own cars only
 PASS CCL pack overrides native terminals and their grades
 PASS a car's rule for one fuel beats its rule for the group, and can be code
@@ -128,6 +132,8 @@ PASS an empty tank leaves the game's own EMPTY oil
 PASS lever fills as usual water
 PASS reversing takes back the fill water
 PASS water still stops at zero
+PASS half a terminal between fuels, repairs stay together
+PASS added cabinets keep their own gap
 PASS CCL pack without liveries covers every livery in the mod
 PASS CCL pack keeps livery ids it names
 PASS CCL car id expands to its liveries
@@ -148,4 +154,4 @@ PASS parsed Diesel-Grades.json
 PASS parsed S040-Oil.json
 PASS parsed Stock-Stops.json
 PASS parsed BetterFuels.json
-150 checks passed.
+156 checks passed.

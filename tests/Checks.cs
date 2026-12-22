@@ -215,6 +215,14 @@ class Checks
         Api.RegisterFuel(bucket);
         Check(Api.GetFuelFeed(bucket.Id,plain)==FuelFeed.LeverOnly,"FuelFeedSetup override used");
         Check(Api.GetFuelFeed(bucket.Id,null)==FuelFeed.Terminal,"a failing override falls back to the terminal");
+        var woods=Api.GetGroup("check.woodgroup");
+        Check(Feeds.HoseId(wood)==null && Feeds.HoseId(Api.GetFuel(oil))==null,"new fuels share a hose by default");
+        woods.Hose="check.hose";
+        Check(Feeds.HoseId(wood)=="check.hose","a group can name its own hose");
+        wood.Change(f=>f.Hose="check.other");
+        Check(Feeds.HoseId(wood)=="check.other" && Invalid(()=>wood.Change(f=>f.Hose="bad id!")) && wood.Hose=="check.other","a fuel can name another, bad ID rolled back");
+        var piped=Grade("check.piped"); piped.Group="dv.diesel"; piped.Hose="check.hose";
+        Check(Invalid(()=>piped.Check()) && Invalid(()=>Api.GetGroup("dv.diesel").Hose="check.hose") && Invalid(()=>woods.Hose="bad id!"),"native groups keep their terminal's hose");
         // The vehicle has the last word.
         Api.Install(Pack.Parse(CustomCars.Prepare(@"{""Feeds"":[{""Group"":""check.fueloil"",""Feed"":""LeverOnly""},{""Group"":""dv.diesel"",""Feed"":""LeverOnly"",""Liveries"":[""CheckCar""]}]}",
             new List<(string Car,List<string> Liveries)>{("CheckCar",new List<string>{"check.own"}),("CheckTender",new List<string>{"check.tender"})})),null);
@@ -381,6 +389,11 @@ class Checks
             Shares030();
             Feeds030();
             DrainCheck.Test(stub,Check);
+            const FluidSelector.Kind R=FluidSelector.Kind.Repair,F=FluidSelector.Kind.Fuel,A=FluidSelector.Kind.Added;
+            bool Moves(FluidSelector.Kind[] row,params double[] by)=>FluidSelector.Offsets(1,row).Select((x,i)=>Near(x,by[i])).All(x=>x);
+            // The game's rows: electrical, mechanical, wheels, body, oil, sand and, at most yards, diesel.
+            Check(Moves(new[]{R,R,R,R,F,F,F},1,1,1,1,1,1.5,2) && Moves(new[]{R,R,R,R,F,F},1,1,1,1,1,1.5),"half a terminal between fuels, repairs stay together");
+            Check(Moves(new[]{F,F,A,A},1,1.5,1.5,1.5) && Moves(new[]{F,A,F},1,1,1.5),"added cabinets keep their own gap");
             stub.UnpatchAll(stub.Id);
         }
         CustomCars030();

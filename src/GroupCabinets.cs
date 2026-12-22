@@ -13,21 +13,22 @@ using Object=UnityEngine.Object;
 
 namespace BetterFuelsApi
 {
-    internal sealed class GroupCabinet : MonoBehaviour { internal string Group; }
+    internal sealed class GroupCabinet : MonoBehaviour { internal string Group,Hose; }
 
     // 0.3.0: a new fuel group (a Group that is not dv.*, for example fuel oil) has no original terminal to share.
     // Each yard that sells one of its grades gets one cabinet for the whole group: a copy of an original terminal,
     // placed at the end of the row away from the register, clear of the diesel pump. It uses the service point's
     // vehicle selector and register and fills the vehicle's own tank for that grade. With two or more grades it
-    // gets a selector knob like the original terminals. FuelFeedSetup decides its equipment: a hose comes with its
-    // own pump, a spout fuel goes to the yard's coal or water tower and shares its spout, and lever-only has neither.
+    // gets a selector knob like the original terminals. FuelFeedSetup decides its equipment. A hose is the one
+    // already at the service point, or a separate one with its own pump if the group names one or there is none to
+    // share. A spout fuel goes to the yard's coal or water tower and shares its spout. Lever-only has neither.
     internal static class GroupCabinets
     {
         internal static bool Wanted;
         static readonly ConditionalWeakTable<PitStopStation,Dictionary<string,GameObject>> Built=new ConditionalWeakTable<PitStopStation,Dictionary<string,GameObject>>();
         static readonly HashSet<(int,string)> Failed=new HashSet<(int,string)>();
         static float rescan;
-        const float Gap=.002f;   // Between two cabinets in the game's own rows.
+        const float Gap=.171f;   // Half a terminal, as between the other fuels.
 
         internal static IEnumerable<string> GroupsAt(string yard)=>
             Api.Fuels.Values.Where(f=>f.Dedicated && !Rules.Stock.ContainsKey(f.Group) && f.OfferedAt(yard))
@@ -104,6 +105,17 @@ namespace BetterFuelsApi
         static bool WantsHose(string group,List<FuelType> grades)=>grades.Any(f=>Api.GetFuelFeed(f.Id,null)==FuelFeed.Hose)
             || Api.CarFeeds.Values.SelectMany(d=>d.Values).Any(x=>x.Feed==FuelFeed.Hose && (x.Key==group || grades.Any(f=>f.Id==x.Key)));
 
+        // Connect the terminal to the hose its fuel uses. True when that needed a pump of its own.
+        static bool EquipHose(LocoResourceModule module,PitStopStation station,FuelType first,LayeredAudio sound)
+        {
+            bool electric=first.Kind=="electric";
+            var from=Feeds.HoseAt(station,electric,Feeds.HoseId(first));
+            if(!from){ AddHose(module,electric?ResourceType.ElectricCharge:ResourceType.Fuel,sound); return true; }
+            module.resourceHose=Feeds.Hose(from);
+            module.hoseSocketTag=from.hoseSocketTag;
+            module.plugConnectionAudioLayered=sound;
+            return false;
+        }
         // A copy of the game's diesel hose and pump, or the charging cable and its box, on this terminal.
         static void AddHose(LocoResourceModule module,ResourceType type,LayeredAudio sound)
         {
@@ -175,7 +187,7 @@ namespace BetterFuelsApi
             try
             {
                 copy.name="BetterFuelsApi.Cabinet."+group;
-                copy.AddComponent<GroupCabinet>().Group=group;
+                var tag=copy.AddComponent<GroupCabinet>(); tag.Group=group; tag.Hose=Feeds.HoseId(first);
                 Locations.CleanControls(copy);
                 Knobs.OwnHoverZones(copy,scope);
                 var module=copy.GetComponentInChildren<LocoResourceModule>(true);
@@ -194,8 +206,7 @@ namespace BetterFuelsApi
                     (module.raycastStartFlowEffects,module.raycastStopFlowEffects,module.raycastFlowingEffects)=rayFx;
                     module.raycastConnectionAudioLayered=raySound;
                 }
-                bool hose=WantsHose(group,grades);
-                if(hose)AddHose(module,first.Kind=="electric"?ResourceType.ElectricCharge:ResourceType.Fuel,hoseSound);
+                bool hose=WantsHose(group,grades),pump=hose && EquipHose(module,station,first,hoseSound);
                 // Stand it against the end of the row, by its own width and the pump's.
                 copy.transform.position=scope.position;
                 var own=Width(copy.transform,scope.position,axis);
@@ -216,7 +227,7 @@ namespace BetterFuelsApi
                 module.ConnectTo(station);
                 if(station.pitstop.IsOccupied && station.pitstop.SelectedCar)
                     AccessTools.Method(typeof(PitStopStation),"OnCarPitStopSelected").Invoke(station,null);
-                Main.Log("Added "+group+" cabinet ("+grades.Count+" grade"+(grades.Count==1?"":"s")+", "+(hose?"hose":ray?"spout":"lever only")+") at "+yard);
+                Main.Log("Added "+group+" cabinet ("+grades.Count+" grade"+(grades.Count==1?"":"s")+", "+(pump?"own hose":hose?"shared hose":ray?"spout":"lever only")+") at "+yard);
                 return copy;
             }
             catch{ copy.SetActive(false); Object.Destroy(copy); throw; }

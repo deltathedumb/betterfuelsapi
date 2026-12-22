@@ -76,6 +76,11 @@ namespace BetterFuelsApi
         // new group a hose, or a spout when its unit is kg or t.
         public FuelFeed? Feed { get=>feed; set{ Feeds.Valid(value); feed=value; } }
         FuelFeed? feed;
+        // Which hose a new group's terminal uses. Null shares the one already at the service point: the diesel hose, or
+        // the charging cable for electric fuels. Any ID gives the group its own pump and hose instead, shared with
+        // other groups that name the same ID.
+        public string Hose { get=>hose; set{ if(value!=null){ Rules.Id(value); if(Native)throw new ArgumentException("A native group uses its own terminal's hose"); } hose=value; } }
+        string hose;
 
         // ---- Hooks. Override in a subclass to change behaviour for every type in the group. ----
 
@@ -148,6 +153,8 @@ namespace BetterFuelsApi
             public string ForEngine;
             // Hose, Spout, LeverOnly or Terminal. Null asks the group. See FuelFeedSetup.
             public FuelFeed? Feed;
+            // A separate hose for this fuel's terminal, by ID. Null asks the group, which shares one. See FuelGroup.Hose.
+            public string Hose;
             [JsonIgnore] internal string Folder;
             // Null when this vehicle may take the type, otherwise the reason it may not.
             public string RefuseFor(TrainCar car)=>
@@ -216,6 +223,11 @@ namespace BetterFuelsApi
                 if(Cabinet!=null && (!Enum.TryParse<ResourceType>(Cabinet,out var slot) || !Rules.Stock.ContainsValue(slot)))
                     throw new ArgumentException("Cabinet must be Fuel, Oil, Coal, Water, Sand or ElectricCharge");
                 Feeds.Valid(Feed);
+                if(Hose!=null)
+                {
+                    Rules.Id(Hose);
+                    if(Group==null || g?.Native==true)throw new ArgumentException("Hose is for fuels in a new group. A native group uses its own terminal's hose");
+                }
                 if(!Rules.ValidLife(ServiceLife))throw new ArgumentException("ServiceLife must be 0.1 to 4");
                 if(ForEngine!=null && ForEngine!="Steam" && ForEngine!="Diesel")throw new ArgumentException("ForEngine must be Steam, Diesel or left out");
                 if(Circuit!=null)
