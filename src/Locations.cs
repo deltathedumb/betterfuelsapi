@@ -156,6 +156,7 @@ namespace BetterFuelsApi
                     foreach(var r in t.Snapshot.GetComponentsInChildren<CashRegisterWithModules>(true))
                         r.registerModules=r.registerModules.Where(x=>x).ToArray();
                 }
+                FluidSelector.Strip(t.Snapshot);
                 CleanControls(t.Snapshot);
             }
             catch {Object.Destroy(t.Snapshot); throw;}

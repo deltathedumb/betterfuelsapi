@@ -270,6 +270,7 @@ namespace BetterFuelsApi
                 if(t.Notice!=null && Time.time<t.NoticeUntil){ __instance.statusText.text=t.Notice; return; }
                 if(!t.Station.pitstop.IsOccupied)return;
                 if(t.Guarded && Api.MissingLicense(t.SelectedId)!=null)__instance.statusText.text="LOCKED";
+                else if(SharedTerminal.Incompatible.Is(__instance))return;
                 else if(t.Stock is float stock && stock<1 && t.Ordered(-1)<=0)__instance.statusText.text="OUT OF STOCK";
                 else if(SharedTerminal.Conflict(__instance,t.Station,t.Station.pitstop.SelectedIndex))__instance.statusText.text="OTHER ORDER";
             }

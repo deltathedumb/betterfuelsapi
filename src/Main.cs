@@ -69,7 +69,7 @@ namespace BetterFuelsApi
         }
         internal static void Sharing()
         {
-            if(!active.Contains("sharing")) Enable("sharing",typeof(SharedTerminal.Connect),typeof(SharedTerminal.Cost),typeof(SharedTerminal.Payment),typeof(SharedTerminal.Delivery));
+            if(!active.Contains("sharing")) Enable("sharing",typeof(SharedTerminal.Connect),typeof(SharedTerminal.Cost),typeof(SharedTerminal.Payment),typeof(SharedTerminal.Delivery),typeof(SharedTerminal.Incompatible));
         }
         static bool ticking;
         static void StartUpdate()

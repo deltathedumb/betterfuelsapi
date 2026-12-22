@@ -99,16 +99,18 @@ namespace BetterFuelsApi
             if(id==null || (id!=original && (f?.Group!=group || (f.Dedicated && !f.OfferedAt(yard)))))return "Incompatible fuel group";
             return Api.MissingLicense(id);
         }
+        // One message whenever the selected vehicle can't take a grade, on every terminal.
+        internal const string NoTank="No compatible tank";
         public bool TrySelect(string id,out string reason)
         {
             if(Dedicated){reason="This terminal sells one grade";return false;}
             if(!Module || !Station || Api.GetSharedTerminal(Module)!=this || !Station.pitstop){reason="Terminal not connected";return false;}
             if(!Allowed(id)){reason="Choose that tank on the fluid selector";return false;}
             bool car=Station.pitstop.IsOccupied && Car;
-            if(car && Native && !Supports(id)){reason="Vehicle has no matching container";return false;}
-            reason=Reject(id,Group,DefaultId,HasBasket,Yard) ?? (car?Api.GetFuel(id)?.RefuseFor(Car):null);
+            if(car && Native && !Supports(id)){reason=NoTank;return false;}
+            reason=Reject(id,Group,DefaultId,HasBasket,Yard);
             if(reason!=null)return false;
-            if(car && custom!=null && Api.GetTank(Car,id)==null){reason="No compatible tank";return false;}
+            if(car && (Api.GetFuel(id)?.RefuseFor(Car)!=null || (custom!=null && Api.GetTank(Car,id)==null))){reason=NoTank;return false;}
             Set(id);
             return true;
         }
@@ -161,6 +163,19 @@ namespace BetterFuelsApi
         // The group's name for its standard resource, or null for the game's own label.
         internal string StandardName => Native ? Api.GetGroup(Group)?.StandardNameFor(Station && Station.pitstop && Station.pitstop.IsOccupied?Car:null) : null;
         internal static float Quote(float price,FuelType grade) => grade==null || price<=0?price:grade.Quote(price);
+
+        // The game's INCOMPATIBLE (the vehicle holds none of this resource) reads the same as a refused grade, on
+        // every fuel, coal, water, oil, sand and charging terminal. Repair terminals keep the game's text. Runs
+        // before the other status patches, so a missing license or an interlock still shows its own reason.
+        [HarmonyPatch(typeof(LocoResourceModule),"UpdateStatusText")]
+        internal static class Incompatible
+        {
+            static readonly string text=NoTank.ToUpperInvariant();
+            internal static bool Is(LocoResourceModule m)=>m.IsTrainPresent && m.AbsoluteMaxValue==0 && Rules.Stock.ContainsValue(m.resourceType);
+            [HarmonyPriority(Priority.First)]
+            static void Postfix(LocoResourceModule __instance)
+            { if(Is(__instance))__instance.statusText.text=text; }
+        }
 
         [HarmonyPatch(typeof(LocoResourceModule),"ConnectTo")]
         internal static class Connect
