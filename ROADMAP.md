@@ -23,6 +23,9 @@ Offline checks cover the API logic (83 checks, tests/results.txt). Everything th
 - [ ] Group cabinets: a new group (e.g. fuel oil) gets one cabinet per yard, placed beside the row without overlapping, and survives save and load
 - [ ] Stock page (BetterFuels): read-only, shows only the station's own grades, no clipping or overlap, scrolls, numbers rise as stock refills
 - [ ] DIESEL B7 (BetterFuels): label on every diesel terminal's standard position, before and after turning the knob and re-entering the pit
+- [ ] Knob changes the terminal label and price, with and without a vehicle in the pit; the status line shows the reason when it can't move
+- [ ] Fluid tank selector: placed between the car selector and the levers without overlap (or the car selector moved aside), knob steps ENGINE OIL / HYDRAULIC OIL on a DH4/DM3, CYLINDER OIL only on steam, oil terminal grades follow the tank, refuses while an oil order is pending, repair and other terminals unaffected
+- [ ] Steam oil: STEAM CYLINDER OIL label on steam locos, engine oil grades refused for steam, ENGINE OIL 15W-40 on diesels
 - [ ] Debug controls: the UMM checkbox turns the panel on and is remembered; holding Alt shows the window and frees the mouse; Lock open keeps it after Alt is released (not clickable until Alt is held again); clicks on the window don't operate cab controls behind it; the window drags and scrolls. The panel fills and drains native, custom and reservoir tanks with a chosen grade; engine fuel and effects update; yard stock Empty/Full
 - [ ] Fill and drain sounds: custom clips load, native flow sound is silenced while they play
 - [ ] Radio FUEL DRAIN: blowdown sound plays and stops with the drain

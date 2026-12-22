@@ -193,11 +193,11 @@ namespace BetterFuelsApi
                     try { type=kind.ConvertToDVResource(); } catch { continue; }
                     var group=Rules.Stock.FirstOrDefault(x=>x.Value==type).Key;
                     var s=new Store{Key="n:"+kind,Containers=containers,Kind=kind,Group=group,
-                        Label=Api.GetGroup(group)?.StandardName ?? type.ToString().ToUpperInvariant()};
+                        Label=Api.GetGroup(group)?.StandardNameFor(car) ?? type.ToString().ToUpperInvariant()};
                     if(!(s.Capacity>0))continue;
                     s.Grades.Add(null);
                     // Native containers hold the standard resource and grades without a circuit of their own.
-                    if(group!=null)s.Grades.AddRange(Api.GetFuelGroup(group).Where(f=>f.Circuit==null).OrderBy(f=>f.Id,StringComparer.Ordinal));
+                    if(group!=null)s.Grades.AddRange(Api.GetFuelGroup(group).Where(f=>f.Circuit==null && f.RefuseFor(car)==null).OrderBy(f=>f.Id,StringComparer.Ordinal));
                     list.Add(s);
                 }
             foreach(var t in Api.TanksOf(car))

@@ -60,11 +60,20 @@ namespace BetterFuelsApi
         {
             get
             {
-                yield return DefaultId;
+                if(Allowed(DefaultId))yield return DefaultId;
                 if(Dedicated)yield break;
                 foreach(var x in Api.GetFuelGroup(Group))
-                    if(x.Id!=DefaultId && (!x.Dedicated || x.OfferedAt(Yard))) yield return x.Id;
+                    if(x.Id!=DefaultId && (!x.Dedicated || x.OfferedAt(Yard)) && Allowed(x.Id)) yield return x.Id;
             }
+        }
+        // At a service point with a fluid selector, the oil terminal offers only what fits the chosen tank:
+        // the standard oil and engine grades for the engine, a circuit's grades for its reservoir.
+        internal bool Allowed(string id)
+        {
+            if(!Native || Group!="dv.oil" || !Station)return true;
+            var target=FluidSelector.Target(Station);
+            if(target==FluidSelector.None)return true;
+            return (id==DefaultId?null:Api.GetFuel(id)?.Circuit)==target;
         }
         internal SharedTerminal(LocoResourceModule m,PitStopStation s,string group,Binding owner)
         {
@@ -93,12 +102,13 @@ namespace BetterFuelsApi
         public bool TrySelect(string id,out string reason)
         {
             if(Dedicated){reason="This terminal sells one grade";return false;}
-            if(!Module || !Station || Api.GetSharedTerminal(Module)!=this || !Station.pitstop || !Station.pitstop.IsOccupied || !Car || BasePrice<0)
-            {reason="No vehicle at this terminal";return false;}
-            if(Native && !Supports(id)){reason="Vehicle has no matching container";return false;}
-            reason=Reject(id,Group,DefaultId,HasBasket,Yard);
+            if(!Module || !Station || Api.GetSharedTerminal(Module)!=this || !Station.pitstop){reason="Terminal not connected";return false;}
+            if(!Allowed(id)){reason="Choose that tank on the fluid selector";return false;}
+            bool car=Station.pitstop.IsOccupied && Car;
+            if(car && Native && !Supports(id)){reason="Vehicle has no matching container";return false;}
+            reason=Reject(id,Group,DefaultId,HasBasket,Yard) ?? (car?Api.GetFuel(id)?.RefuseFor(Car):null);
             if(reason!=null)return false;
-            if(custom!=null && Api.GetTank(Car,id)==null){reason="No compatible tank";return false;}
+            if(car && custom!=null && Api.GetTank(Car,id)==null){reason="No compatible tank";return false;}
             Set(id);
             return true;
         }
@@ -108,25 +118,28 @@ namespace BetterFuelsApi
             SelectedId=id;
             chosenFor=id==DefaultId?null:Car;
             if(custom!=null)custom.fuel=Api.GetFuel(id);
-            if(BasePrice>=0 && Module && Station && Station.pitstop.IsOccupied)
+            if(Module && Station && Station.pitstop.IsOccupied && Car && BasePrice>=0)
             {
                 Module.UpdateResourcePricePerUnit(Car,BasePrice);
                 if(custom!=null || circuitChange)Station.DisplayLatestCarParamsReport(false);
             }
+            // No vehicle: the price is unknown until one arrives, but the label follows the knob.
+            else if(Module)Module.UpdateResourcePricePerUnit(null,BasePrice>=0?BasePrice:LocoResourceModule.UNKNOWN_PRICE);
         }
         void Reset() => RestoreDefault(true);
+        // A grade chosen for one vehicle, or with none present, is kept for this one only if it can take it.
+        bool Fits(string id,TrainCar car)=>Reject(id,Group,DefaultId,false,Yard)==null && Api.GetFuel(id)?.RefuseFor(car)==null
+            && (!Native || Supports(id)) && (custom==null || Api.GetTank(car,id)!=null);
         // The pit runs CarExit then CarEnter whenever a car's trigger re-enters, even for a car that never
         // left. Keep the chosen grade for the same car and go back to the standard resource for another.
         TrainCar chosenFor;
-        bool left;
-        void Exited(){ left=true; }
+        void Exited(){}
         void Entered()
         {
-            if(!left)return;
-            left=false;
             if(SelectedId==DefaultId)return;
             var car=Car;
-            if(car && ReferenceEquals(car,chosenFor) && Reject(SelectedId,Group,DefaultId,false,Yard)==null)return;
+            if(car && (chosenFor==null || ReferenceEquals(car,chosenFor)) && Fits(SelectedId,car))
+            { chosenFor=car; return; }
             Reset();
         }
         void RestoreDefault(bool connected)
@@ -146,7 +159,7 @@ namespace BetterFuelsApi
             if(Module && originalLabel!=null)Module.resourceTypeText.text=StandardName??originalLabel;
         }
         // The group's name for its standard resource, or null for the game's own label.
-        internal string StandardName => Native ? Api.GetGroup(Group)?.StandardName : null;
+        internal string StandardName => Native ? Api.GetGroup(Group)?.StandardNameFor(Station && Station.pitstop && Station.pitstop.IsOccupied?Car:null) : null;
         internal static float Quote(float price,FuelType grade) => grade==null || price<=0?price:grade.Quote(price);
 
         [HarmonyPatch(typeof(LocoResourceModule),"ConnectTo")]
@@ -234,6 +247,7 @@ namespace BetterFuelsApi
                     {
                         // A new-group cabinet's own Binding checks tanks and prices. Here: license and yard stock.
                         valid=t.Station.pitstop.IsOccupied && Api.MissingLicense(t.SelectedId)==null &&
+                            Api.GetFuel(t.SelectedId)?.RefuseFor(t.Car)==null &&
                             Api.HasLicense("general:ManualService") &&
                             (t.Native ? t.CheckDedicatedOrder() && t.PrepareFluidOrder() : t.WithinStock());
                     }

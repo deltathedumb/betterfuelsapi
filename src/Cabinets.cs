@@ -233,7 +233,10 @@ namespace BetterFuelsApi
             for(int i=1;i<n;i++)
                 if(t.TrySelect(list[((at+dir*i)%n+n)%n],out reason))return;
             if(k.Error)AudioSource.PlayClipAtPoint(k.Error,k.Root.transform.position);
-            if(reason!=null && t.Module.statusText)t.Module.statusText.text=reason.ToUpperInvariant();
+            // The game rewrites the status line every frame, so the Screen patch keeps the reason up for a few seconds.
+            t.Notice=(reason??"Nothing else to select").ToUpperInvariant();
+            t.NoticeUntil=Time.time+4;
+            Main.Log("Selector at "+t.Yard+" "+t.Module.name+" did not change: "+(reason??"no other choice")+" (choices: "+string.Join(", ",list)+")");
         }
 
         [HarmonyPatch(typeof(LocoResourceModule),"SetUnitsToBuy")]
@@ -263,7 +266,9 @@ namespace BetterFuelsApi
             static void Postfix(LocoResourceModule __instance)
             {
                 var t=Api.GetSharedTerminal(__instance);
-                if(t==null || !t.Station || !t.Station.pitstop.IsOccupied)return;
+                if(t==null || !t.Station)return;
+                if(t.Notice!=null && Time.time<t.NoticeUntil){ __instance.statusText.text=t.Notice; return; }
+                if(!t.Station.pitstop.IsOccupied)return;
                 if(t.Guarded && Api.MissingLicense(t.SelectedId)!=null)__instance.statusText.text="LOCKED";
                 else if(t.Stock is float stock && stock<1 && t.Ordered(-1)<=0)__instance.statusText.text="OUT OF STOCK";
                 else if(SharedTerminal.Conflict(__instance,t.Station,t.Station.pitstop.SelectedIndex))__instance.statusText.text="OTHER ORDER";

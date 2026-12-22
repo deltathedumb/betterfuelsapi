@@ -319,6 +319,14 @@ class Checks
         dieselGroup.StandardName="DIESEL B7";
         Check(dieselGroup.StandardName=="DIESEL B7" && Api.FillingGrade==null,"standard name set, no debug fill in progress");
         dieselGroup.StandardName=null;
+        var oilGroup=Api.GetGroup("dv.oil");
+        Check(Invalid(()=>oilGroup.SteamStandardName="A NAME FAR TOO LONG FOR IT"),"steam standard name limited to 18 characters");
+        oilGroup.StandardName="ENGINE OIL 15W-40"; oilGroup.SteamStandardName="STEAM CYLINDER OIL";
+        Check(oilGroup.StandardNameFor(null)=="ENGINE OIL 15W-40" && !Api.IsSteam(null),"no vehicle gets the ordinary standard name");
+        oilGroup.StandardName=null; oilGroup.SteamStandardName=null;
+        var dieselOnly=Grade("check.dieseloil"); dieselOnly.ForEngine="Diesel";
+        var badEngine=Grade("check.badengine"); badEngine.ForEngine="Electric";
+        Check(Invalid(()=>Api.RegisterFuel(badEngine)) && dieselOnly.RefuseFor(null)==null,"ForEngine validated, no vehicle refuses nothing");
         Api.RegisterLicense("premium",()=>true);
         Check(SharedTerminal.Reject(shared.Id,"dv.diesel","dv.diesel",false)==null,"license unlocks grade");
         Check(SharedTerminal.Reject(shared.Id,"dv.coal","dv.coal",false)!=null,"incompatible terminal rejected");

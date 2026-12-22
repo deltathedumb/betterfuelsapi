@@ -61,6 +61,12 @@ namespace BetterFuelsApi
         {
             Enable("fluids",typeof(SharedTerminal.ShowFluid),typeof(SharedTerminal.FillFluid));
         }
+        // A fluid tank selector beside the car selector at service points with an oil terminal, once a circuit exists.
+        internal static void FluidSelectors()
+        {
+            FluidSelector.Wanted=true;
+            Sharing(); StartUpdate();
+        }
         internal static void Sharing()
         {
             if(!active.Contains("sharing")) Enable("sharing",typeof(SharedTerminal.Connect),typeof(SharedTerminal.Cost),typeof(SharedTerminal.Payment),typeof(SharedTerminal.Delivery));
@@ -154,6 +160,8 @@ namespace BetterFuelsApi
             if(active.Contains("cabinets"))
                 try { BetterFuelsApi.Knobs.Tick(); } catch(Exception e){ WarnOnce(e.ToString()); }
             try { Locations.Tick(); } catch(Exception e){ WarnOnce(e.ToString()); }
+            if(FluidSelector.Wanted)
+                try { FluidSelector.Tick(); } catch(Exception e){ WarnOnce("Fluid selector: "+e.Message); }
             if(GroupCabinets.Wanted)
                 try { GroupCabinets.Tick(); } catch(Exception e){ WarnOnce(e.ToString()); }
             if(active.Contains("enginesound"))

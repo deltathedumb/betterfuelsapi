@@ -70,13 +70,19 @@ namespace BetterFuelsApi
             liveryId!=null && OilModes.TryGetValue(liveryId,out var m)?m:(OilSupplyMode?)null;
 
         static readonly Dictionary<string,Func<TrainCar,FluidReservoir>> Circuits=new Dictionary<string,Func<TrainCar,FluidReservoir>>();
-        public static void RegisterFluidCircuit(string id,Func<TrainCar,FluidReservoir> resolve)
+        // name is shown on the fluid selector, for example "HYDRAULIC OIL". Left out, the ID is shown.
+        public static void RegisterFluidCircuit(string id,Func<TrainCar,FluidReservoir> resolve,string name=null)
         {
             Rules.Id(id);
             if(resolve==null)throw new ArgumentNullException(nameof(resolve));
+            if(name!=null && (string.IsNullOrWhiteSpace(name) || name.Length>18))throw new ArgumentException("Circuit name: up to 18 characters");
             Main.Fluids();
             Circuits.Add(id,resolve);
+            CircuitNames[id]=name??id.ToUpperInvariant();
+            Main.FluidSelectors();
         }
+        internal static readonly Dictionary<string,string> CircuitNames=new Dictionary<string,string>();
+        internal static bool HasCircuits => Circuits.Count>0;
         public static FluidReservoir GetFluidReservoir(TrainCar car,string circuit)
         {
             if(!car || circuit==null || !Circuits.TryGetValue(circuit,out var get))return null;

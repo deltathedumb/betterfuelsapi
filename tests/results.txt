@@ -44,6 +44,9 @@ PASS shared grade activates no placement or extra UI
 PASS locked grade rejected
 PASS standard name limited to 18 characters
 PASS standard name set, no debug fill in progress
+PASS steam standard name limited to 18 characters
+PASS no vehicle gets the ordinary standard name
+PASS ForEngine validated, no vehicle refuses nothing
 PASS license unlocks grade
 PASS incompatible terminal rejected
 PASS pending basket protected
@@ -107,4 +110,4 @@ PASS parsed Diesel-Grades.json
 PASS parsed S040-Oil.json
 PASS parsed Stock-Stops.json
 PASS parsed BetterFuels.json
-109 checks passed.
+112 checks passed.

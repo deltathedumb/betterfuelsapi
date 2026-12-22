@@ -63,6 +63,8 @@ namespace BetterFuelsApi
             var stock=Stock;
             return !stock.HasValue || Ordered(-1)<=stock.Value+1e-3f;
         }
+        internal string Notice;
+        internal float NoticeUntil;
         internal static LocoResourceModule saleModule;
         internal static string saleYard,saleId;
         internal static float saleUnits;

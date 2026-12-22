@@ -65,7 +65,11 @@ namespace BetterFuelsApi
         static float PerQuality(float v,string name)=>v>=-2 && v<=2?v:throw new ArgumentException(name);
         // Terminal label for a native group's standard resource, such as "DIESEL B7". Null keeps the game's label.
         public string StandardName { get=>standardName; set{ if(value!=null && (string.IsNullOrWhiteSpace(value) || value.Length>18))throw new ArgumentException("StandardName"); standardName=value; } }
-        string standardName;
+        string standardName,steamStandardName;
+        // Label of the standard resource while a steam locomotive is selected, such as "STEAM CYLINDER OIL". Null uses StandardName.
+        public string SteamStandardName { get=>steamStandardName; set{ if(value!=null && (string.IsNullOrWhiteSpace(value) || value.Length>18))throw new ArgumentException("SteamStandardName"); steamStandardName=value; } }
+        // The standard resource's label for this vehicle, or null for the game's own label.
+        public string StandardNameFor(TrainCar car)=>SteamStandardName!=null && Api.IsSteam(car)?SteamStandardName:StandardName;
         // False keeps this group out of terminal drain orders and the FUEL DRAIN radio mode.
         public bool Drainable { get=>drainable; set=>drainable=value; }
 
@@ -132,7 +136,13 @@ namespace BetterFuelsApi
             public EngineEffect Effects;
             // Cabinet template for a new group: Fuel, Oil, Coal, Water, Sand or ElectricCharge. Overrides the group's.
             public string Cabinet;
+            // Which locomotives may take it: "Steam", "Diesel" (anything without a firebox) or null for any.
+            public string ForEngine;
             [JsonIgnore] internal string Folder;
+            // Null when this vehicle may take the type, otherwise the reason it may not.
+            public string RefuseFor(TrainCar car)=>
+                ForEngine==null || !car || (ForEngine=="Steam")==Api.IsSteam(car)?null:
+                ForEngine=="Steam"?"For steam locomotives":"Not for steam locomotives";
 
             [JsonIgnore] public FuelGroup GroupInfo => Api.GetGroup(group);
             [JsonIgnore] public bool Dedicated => TerminalYards!=null;
@@ -194,6 +204,7 @@ namespace BetterFuelsApi
                 if(Cabinet!=null && (!Enum.TryParse<ResourceType>(Cabinet,out var slot) || !Rules.Stock.ContainsValue(slot)))
                     throw new ArgumentException("Cabinet must be Fuel, Oil, Coal, Water, Sand or ElectricCharge");
                 if(!Rules.ValidLife(ServiceLife))throw new ArgumentException("ServiceLife must be 0.1 to 4");
+                if(ForEngine!=null && ForEngine!="Steam" && ForEngine!="Diesel")throw new ArgumentException("ForEngine must be Steam, Diesel or left out");
                 if(Circuit!=null)
                 {
                     Rules.Id(Circuit);

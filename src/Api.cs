@@ -40,6 +40,17 @@ namespace BetterFuelsApi
             id!=null && (Fuels.TryGetValue(id,out var f) || (Aliases.TryGetValue(id,out var renamed) && Fuels.TryGetValue(renamed,out f)))?f:null;
         static readonly Dictionary<string,string> Aliases=new Dictionary<string,string>();
         // Lets saves that name a fuel by an old ID find it under its new one. GetFuel follows the alias.
+        // True for a locomotive with a firebox (steam). Tenders and wagons are false.
+        public static bool IsSteam(TrainCar car)
+        {
+            if(!car)return false;
+            if(SteamCars.TryGetValue(car,out var known))return (bool)known;
+            var flow=car.SimController?car.SimController.simFlow:null;
+            bool steam=flow?.OrderedSimComps!=null && flow.OrderedSimComps.Any(c=>c is LocoSim.Implementations.Firebox);
+            if(flow!=null)SteamCars.Add(car,steam);
+            return steam;
+        }
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TrainCar,object> SteamCars=new System.Runtime.CompilerServices.ConditionalWeakTable<TrainCar,object>();
         public static void RegisterFuelAlias(string oldId,string newId)
         {
             Rules.Id(oldId); Rules.Id(newId);
