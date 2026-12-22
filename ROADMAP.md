@@ -21,17 +21,17 @@ Offline checks cover the API logic (83 checks, tests/results.txt). Everything th
 - [ ] Selector knob: hover, turning, label on the terminal screen, spring return, choice kept when the pit re-enters the same car
 - [ ] Shared terminal pricing: no snap-back to the base price, grade price shown and charged
 - [ ] Group cabinets: a new group (e.g. fuel oil) gets one cabinet per yard, placed beside the row without overlapping, and survives save and load
-- [ ] Stock page (ValleyFuelGrades): no clipping or overlap, buying stock, trust points
+- [ ] Stock page (BetterFuels): no clipping or overlap, buying stock, trust points
 - [ ] Fill and drain sounds: custom clips load, native flow sound is silenced while they play
 - [ ] Radio FUEL DRAIN: blowdown sound plays and stops with the drain
 - [ ] Engine sound: pitch and volume follow the grade on DE2, DE6, DH4, DM3 and S060/S282, the automatic change can be turned off, and an explicit `EngineSound` overrides it
-- [ ] Engine effects: D-ULTRA gives more power and less fuel use, wear and heat on a DE2/DE6/DH4/DM3 than B50; the engine starts and the effect fades after a standard top-up; EngineEffects false in ValleyFuelGrades restores stock behaviour
+- [ ] Engine effects: D-ULTRA gives more power and less fuel use, wear and heat on a DE2/DE6/DH4/DM3 than B50; the engine starts and the effect fades after a standard top-up; EngineEffects false in BetterFuels restores stock behaviour
 - [ ] Steam effects: smokeless coal gives more boiler heat per shovel and thinner smoke on S060/S282, lignite the reverse
 - [ ] Premium grades (D-ULTRA, SMOKELESS, SYNTHETIC ULTRA, HVLP 46 ULTRA) appear at the planned urban and suburban yards
 - [ ] Custom Car Loader: a CCL car mod with SDK/Examples/CCL/BetterFuels.json gets its tank and burner, a broken file logs an error under the car mod's id, and nothing is scanned without CCL installed
 - [ ] CCL cars on native engines (e.g. DE6-981, BR86) take yard grades and engine sound with no BetterFuels.json
 - [ ] Upgrade from 0.2.4 with an existing save: tanks, stock and prices load
-- [ ] No errors in Player.log with only BetterFuelsApi installed, and with ValleyFuelGrades
+- [ ] No errors in Player.log with only BetterFuelsApi installed, and with BetterFuels
 
 Release steps: fix what testing finds under 0.3.0, update the README changelog to drop "not yet tested in game", merge `indev` into `main`, build the zip, upload.
 
@@ -39,18 +39,18 @@ Release steps: fix what testing finds under 0.3.0, update the README changelog t
 
 Planned features with no version yet. Versions are given after 0.3.0 is released.
 
-The API stays content-neutral: new fuels (biodiesel, wood, hydrogen and so on) belong in content mods such as ValleyFuelGrades, not on this list.
+The API stays content-neutral: new fuels (biodiesel, wood, hydrogen and so on) belong in content mods such as BetterFuels, not on this list.
 
 ### Blending
 
-Tanks today hold one fuel type. Mixed fills are tracked in two separate places: ValleyFuelGrades' `Blend` (an energy ratio per tank) and the engine-sound share tracker in `EngineSounds`. This replaces both with one mixture model in the API.
+Tanks today hold one fuel type. Mixed fills of native tanks are tracked as one dominant grade and its share (the share tracker behind engine sound and engine effects), and BetterFuels keeps a volume-weighted oil life in its `Blend`. This replaces both with one mixture model in the API.
 
 - A tank holds a mixture: amounts per fuel type within one group. Refilling with a different grade blends, draining removes each part in proportion.
 - Mixture properties are worked out from the parts: energy, efficiency, burn rate, ignition and sustain temperatures, power ratio, oil life. The default is weighted by amount. `FuelGroup.Mix(parts)` can be overridden for groups that mix differently, and `FuelType.MixesWith(other)` can forbid a mix.
 - The burner, engine power, engine sound and engine effects all read the mixture, so a half-filled premium tank behaves halfway between the two grades.
 - API: `Api.GetMixture(car, group)` returns the parts and the blended properties, and `Api.MixtureChanged` fires when a fill or drain changes a mixture.
-- Saves: the mixture is stored per tank. ValleyFuelGrades' `Blend` ratio and the 0.3.0 `engineFuel` share are read once and converted, then no longer written.
-- ValleyFuelGrades drops its own `Blend` class and uses the API.
+- Saves: the mixture is stored per tank. BetterFuels' `Blend` ratio and the 0.3.0 `engineFuel` share are read once and converted, then no longer written.
+- BetterFuels drops its own `Blend` class and uses the API.
 - Terminal screen: show the current mixture before buying, e.g. "TANK 60% D-ULTRA".
 
 ### Tank car refuelling
@@ -84,7 +84,7 @@ Sand is sold today as the `dv.sand` group (inert, kg, not drainable) and has no 
 - Sander flow: sand used per second follows the sander setting and the sand type, so coarse or poor sand runs out sooner.
 - Wet or poor sand clogs the sander now and then until it clears, set per type.
 - Rail conditions: sand matters more on wet or leaf-covered rail, if the game or a weather mod exposes rail adhesion.
-- Yard grades and stock: sand types use the existing selector knob, stock and terminals, so ValleyFuelGrades or other content mods can sell them.
+- Yard grades and stock: sand types use the existing selector knob, stock and terminals, so BetterFuels or other content mods can sell them.
 - API: `SandGroup.SandEffect(type)` (automatic, overridable), `FuelType.SandEffect` for explicit values, `Api.GetSandEffect(car)`, and an event when a sander runs dry.
 - Engine sound ports and fill sounds work for sand as for other groups (`sander.*` ports).
 
@@ -190,4 +190,4 @@ Not reviewed yet. They may be dropped.
 - Terminal screen pages: tank contents, mixture, grade details and price history.
 - Knob labels in the player's language through DVLangHelper.
 - Expose fuel amounts and positions for physics mods (sloshing, centre of mass).
-- ValleyFuelGrades in its own git repository.
+- BetterFuels in its own git repository.

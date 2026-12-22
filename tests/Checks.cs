@@ -102,6 +102,8 @@ class Checks
         ultra.Change(f=>f.Effects=null);
         var parsed=Pack.Parse(@"{""Fuels"":[{""Id"":""check.json.fx"",""Name"":""FX"",""Group"":""dv.diesel"",""Price"":1,""MJPerUnit"":36,""Effects"":{""Wear"":0.7}}]}");
         Check(Near(parsed.Fuels[0].Effects.Wear.Value,.7),"effects read from JSON");
+        Api.RegisterFuelAlias("check.old.ultra","check.ultra");
+        Check(Api.GetFuel("check.old.ultra")==ultra && Invalid(()=>Api.RegisterFuelAlias("check.ultra","check.super")),"renamed fuel found by its old ID");
         Api.GetGroup("dv.oil").Drainable=false;
         Check(!Draining.CanDrain(DV.ThingTypes.ResourceType.Oil) && Draining.CanDrain(DV.ThingTypes.ResourceType.Fuel) && !Draining.CanDrain(DV.ThingTypes.ResourceType.Water),"groups control draining");
         Api.GetGroup("dv.oil").Drainable=true;

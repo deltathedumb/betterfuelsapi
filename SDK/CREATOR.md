@@ -193,6 +193,10 @@ Override per fuel:
 - Ports replaces the list of engine ports for this fuel. Give full port IDs, or end an entry with a dot ("de.") to take every port of that component. A fuel for a custom engine can list its own ports.
 - Api.SetAutomaticEngineSounds(false) turns the automatic values off for all fuels. Explicit values still apply. Api.GetEngineSoundEffect(fuel) returns the multipliers at full strength.
 
+### Renaming a fuel
+
+Api.RegisterFuelAlias("old.id","new.id") lets saves and other mods that still name a fuel by its old ID find it under the new one. GetFuel follows the alias. Register aliases after the fuel itself.
+
 ### Engine effects (0.3.0)
 
 Combustible fuels change how the game's own engines run. Every native diesel (DE2, DE6, DH4, DM1U, DM3) and every firebox (S060, S282) is covered, along with Custom Car Loader cars built on the same engine types. The effect follows the grade in the tank and its share of the contents, like engine sound, so topping up with standard fuel fades it.
@@ -238,7 +242,7 @@ Use the existing oil module with `Group="dv.oil"`, `Kind="inert"`, `Unit="L"` an
 Api.RegisterOilMode("YOUR_LIVERY_ID", OilSupplyMode.Auto);
 ```
 
-Register once before the world loads. Use Shared for a single oil supply, Separate for an independent hydraulic reservoir or Auto for fallback to engine oil. Api.GetOilMode(id) returns a nullable preference. This registration is data only. Valley Fuel Grades 0.2.2 reads it during initialization for hydraulic transmissions. Its ByLivery setting overrides a mod preference. A different vehicle simulator can read the same preference and implement its own supply routing.
+Register once before the world loads. Use Shared for a single oil supply, Separate for an independent hydraulic reservoir or Auto for fallback to engine oil. Api.GetOilMode(id) returns a nullable preference. This registration is data only. Better Fuels 0.2.2 reads it during initialization for hydraulic transmissions. Its ByLivery setting overrides a mod preference. A different vehicle simulator can read the same preference and implement its own supply routing.
 
 **Add a circuit from a mod**
 
@@ -256,7 +260,7 @@ Api.RegisterFuel(new Fuel {
 });
 ```
 
-- The resolver returns the same reservoir per car and circuit or null for unsupported cars. It runs on the main thread. Choose a unique circuit name. To supply another hydraulic oil for Valley Fuel Grades, use its existing vfg.hydraulics circuit ID and let the add-on own the resolver.
+- The resolver returns the same reservoir per car and circuit or null for unsupported cars. It runs on the main thread. Choose a unique circuit name. To supply another hydraulic oil for Better Fuels, use its existing vfg.hydraulics circuit ID and let the add-on own the resolver.
 - For native modules, use terminal.Supports(id) to filter choices and terminal.TrySelect(id, out reason) to check the order and licenses. terminal.SelectedCircuit is null for native contents. No stock oil is credited during a dedicated delivery. The API validates car identity, capacity, price and license before payment. A paid row can be applied only once within checkout.
 - Api.GetFluidReservoir(car, id) returns the resolved reservoir. Read Amount, Free, Capacity, Circuit and ServiceLife. TryFill rejects an incompatible grade or overfill. Consume takes physical litres and returns the quantity drawn. For standard-equivalent demand divide by ServiceLife once. The reservoir blends incoming service life by volume. The owning mod persists Save() and Restore(JObject) alongside the simulation component and is responsible for any mass effect.
 - For one fluid usable in either tank, register two IDs with the same properties and price, one with a circuit and one without. The add-on generates that pair with OilFor set to Both. An individual transaction always targets one supply. Selecting a different destination requires an empty module basket.
@@ -279,7 +283,7 @@ Native groups are dv.diesel, dv.coal, dv.water, dv.oil, dv.sand and dv.charge. U
 - SharedTerminal provides Module, Station, Car, Native, Group, DefaultId, SelectedId, Choices, BasePrice and HasBasket. Choices starts with the default and includes locked grades. Use Api.MissingLicense(id) to explain locks.
 - Call terminal.TrySelect(id, out string reason) from your mod's own input. The module must be connected and occupied. One selection applies across its basket. Pending orders, a mismatched group or missing license prevent a switch. The selection resets on exit. The native price and receipt label reflect the choice. StockPriceFactor multiplies the native price when supplied. Zero-cost service stays free. Custom stops use their configured price rules.
 - During synchronous delivery Api.CurrentDelivery identifies the shared terminal. Check its Native, Group and SelectedId inside a refill handler. Read the actual quantity accepted by each container. The delivery context clears when GetBoughtResource exits. Use Api.GetFuel only for custom IDs. The built-in default is represented by its dv. ID.
-- Native containers store ordinary game units. The consuming mod owns grade-specific behavior and persistence. See ValleyFuelGrades/src/Blend.cs and CoalFlow.cs for a complete example. Installing the API by itself exposes no selector.
+- Native containers store ordinary game units. The consuming mod owns grade-specific behavior and persistence. See BetterFuels/src/Blend.cs and CoalFlow.cs for a complete example. Installing the API by itself exposes no selector.
 
 ### License rules
 

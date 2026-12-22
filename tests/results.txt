@@ -78,6 +78,7 @@ PASS explicit effects override only what they set
 PASS explicit effects validated
 PASS automatic engine effects can be turned off
 PASS effects read from JSON
+PASS renamed fuel found by its old ID
 PASS groups control draining
 PASS delivery into an empty tank
 PASS standard top-up dilutes the grade
@@ -104,4 +105,4 @@ PASS parsed Diesel-Grades.json
 PASS parsed S040-Oil.json
 PASS parsed Stock-Stops.json
 PASS parsed BetterFuels.json
-106 checks passed.
+107 checks passed.

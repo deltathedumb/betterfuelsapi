@@ -36,7 +36,16 @@ namespace BetterFuelsApi
         public static event Action<StopContext,TrainCar,float> Delivered;
         public static event Action<StopContext> StopCreated;
         public static IEnumerable<FuelType> RegisteredFuels => Fuels.Values;
-        public static FuelType GetFuel(string id) => Fuels.TryGetValue(id,out var f)?f:null;
+        public static FuelType GetFuel(string id) =>
+            id!=null && (Fuels.TryGetValue(id,out var f) || (Aliases.TryGetValue(id,out var renamed) && Fuels.TryGetValue(renamed,out f)))?f:null;
+        static readonly Dictionary<string,string> Aliases=new Dictionary<string,string>();
+        // Lets saves that name a fuel by an old ID find it under its new one. GetFuel follows the alias.
+        public static void RegisterFuelAlias(string oldId,string newId)
+        {
+            Rules.Id(oldId); Rules.Id(newId);
+            if(oldId==newId || Fuels.ContainsKey(oldId)) throw new ArgumentException("Alias "+oldId+" is a registered fuel ID");
+            Aliases[oldId]=newId;
+        }
         // Register a fuel type. Its group is created as a CustomGroup if no mod registered it first.
         public static void RegisterFuel(FuelType f)
         {
