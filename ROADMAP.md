@@ -9,11 +9,10 @@ This is the plan for upcoming changes, not a promise. Items move between release
 | 0.2.1 | Current public release (branch `main`) | Released |
 | 0.3.0 | Fuel groups and types, shared terminals, group cabinets, stock, fuel and engine sounds, Custom Car Loader support | Built, offline checks pass, in-game testing next |
 | 0.3.x | Bug fixes found after the 0.3.0 release, nothing new | As needed |
-| 0.4.0 | Blending, fuel quality effects, tank car refuelling, electric expansion | Planning |
 | Future | Planned features with no version yet, see Future | Planned |
 | Addon | Official addon: hoses, hooks, pumps, jerrycans, restock contracts | Planned |
 
-0.3.1 was going to carry blending on its own. Blending is now part of 0.4.0, so 0.3.x releases only fix bugs.
+0.3.x releases only fix bugs. Everything after them is in Future until it is given a version.
 
 ## 0.3.0: finish and release
 
@@ -34,11 +33,15 @@ Offline checks cover the API logic (83 checks, tests/results.txt). Everything th
 
 Release steps: fix what testing finds under 0.3.0, update the README changelog to drop "not yet tested in game", merge `indev` into `main`, build the zip, upload.
 
-## 0.4.0
+## Future
+
+Planned features with no version yet. Versions are given after 0.3.0 is released.
+
+The API stays content-neutral: new fuels (biodiesel, wood, hydrogen and so on) belong in content mods such as ValleyFuelGrades, not on this list.
 
 ### Blending
 
-Tanks today hold one fuel type. Mixed fills are tracked in two separate places: ValleyFuelGrades' `Blend` (an energy ratio per tank) and the engine-sound share tracker in `EngineSounds`. 0.4.0 replaces both with one mixture model in the API.
+Tanks today hold one fuel type. Mixed fills are tracked in two separate places: ValleyFuelGrades' `Blend` (an energy ratio per tank) and the engine-sound share tracker in `EngineSounds`. This replaces both with one mixture model in the API.
 
 - A tank holds a mixture: amounts per fuel type within one group. Refilling with a different grade blends, draining removes each part in proportion.
 - Mixture properties are worked out from the parts: energy, efficiency, burn rate, ignition and sustain temperatures, power ratio, oil life. The default is weighted by amount. `FuelGroup.Mix(parts)` can be overridden for groups that mix differently, and `FuelType.MixesWith(other)` can forbid a mix.
@@ -50,7 +53,7 @@ Tanks today hold one fuel type. Mixed fills are tracked in two separate places: 
 
 ### Fuel quality affects the engine
 
-This should have been there from the start. Today the effects are scattered: engines registered with `EngineSpec` get power scaled by energy, steam fireboxes get heat from the fuel, ValleyFuelGrades scales consumption by energy, and its hydraulic oil has a service life. Native locomotives with a native-group grade get only consumption and sound. 0.4.0 gives every combustible fuel one set of effects that works on native and registered engines alike.
+This should have been there from the start. Today the effects are scattered: engines registered with `EngineSpec` get power scaled by energy, steam fireboxes get heat from the fuel, ValleyFuelGrades scales consumption by energy, and its hydraulic oil has a service life. Native locomotives with a native-group grade get only consumption and sound. This gives every combustible fuel one set of effects that works on native and registered engines alike.
 
 The model follows engine sound: automatic by default, worked out from the fuel's properties relative to its group, with explicit per-fuel overrides.
 
@@ -77,7 +80,7 @@ Fuel moves by rail as well as from terminals.
 
 ### Electric expansion
 
-The charge group sells kWh today with no further model. 0.4.0 adds the properties and events electric mods need.
+The charge group sells kWh today with no further model. This adds the properties and events electric mods need.
 
 - Charge rate: a maximum kW per charging point and per car. Charging time follows from the lower of the two.
 - Losses: a charging efficiency, so energy bought exceeds energy stored. Losses can depend on charge rate.
@@ -87,11 +90,17 @@ The charge group sells kWh today with no further model. 0.4.0 adds the propertie
 - Electricity tariffs: kWh price per yard, and optionally by time of day.
 - ChargeGroup settings for all of the above, overridable like other groups.
 
-## Future
+### Sanding
 
-Picked for a later release, not tied to 0.4.0. Versions get assigned once 0.4.0 is out.
+Sand is sold today as the `dv.sand` group (inert, kg, not drainable) and has no model beyond the native sander. Sanding gets the same treatment as fuel.
 
-The API stays content-neutral: new fuels (biodiesel, wood, hydrogen and so on) belong in content mods such as ValleyFuelGrades, not on this list.
+- Sand types: grades within the sand group that change how much adhesion the sander adds and how fast it is used. Automatic from the sand's properties relative to the group, with per-type overrides, like engine sound.
+- Sander flow: sand used per second follows the sander setting and the sand type, so coarse or poor sand runs out sooner.
+- Wet or poor sand clogs the sander now and then until it clears, set per type.
+- Rail conditions: sand matters more on wet or leaf-covered rail, if the game or a weather mod exposes rail adhesion.
+- Yard grades and stock: sand types use the existing selector knob, stock and terminals, so ValleyFuelGrades or other content mods can sell them.
+- API: `SandGroup.SandEffect(type)` (automatic, overridable), `FuelType.SandEffect` for explicit values, `Api.GetSandEffect(car)`, and an event when a sander runs dry.
+- Engine sound ports and fill sounds work for sand as for other groups (`sander.*` ports).
 
 ### Restock areas and transfers
 
@@ -99,7 +108,7 @@ The API side of the official addon's restock contracts and tools (see Official a
 
 - Each station gets a restock area: a siding or spot beside the service point where a loaded tank car can stop and unload into the station's stock (`Api.RegisterStock`). Placed per station through Locations, like terminals.
 - Unloading runs at a fixed rate while the car is stopped there, with the fill sound, and shows progress on a screen or sign at the area.
-- Built on the 0.4.0 tank car transfers.
+- Built on tank car refuelling.
 - API: `Api.RegisterRestockArea(...)` for custom stations and maps, `Api.Restocked(station, fuel, units)` for mods to react, and a way to find the tank under a point in the world so items and gadgets can connect to any tank (loco, tender, tank car, station stock).
 
 ### DynamicResourcePrices compatibility
@@ -116,7 +125,7 @@ The API side of the official addon's restock contracts and tools (see Official a
 
 - Fuel in a tank or station stock slowly loses quality over in-game time, so stock rotation and fresh fuel matter.
 - The rate is a group setting with per-fuel overrides. Some groups (sand, water) do not age.
-- Feeds into the 0.4.0 quality effects: old fuel gives less power and more wear.
+- Feeds into the fuel quality effects: old fuel gives less power and more wear.
 
 ### Tank leaks
 
@@ -159,7 +168,7 @@ A separate mod, published alongside BetterFuelsApi and built only on its public 
 
 - Siphons one tank to another: connect one end to the source tank and the other to the destination, and fuel flows from higher to lower.
 - Works with any tank the API knows: locos, tenders, tank cars, station stock and jerrycans.
-- Only moves fuel between tanks of the same group. The mixture carries across (0.4.0 blending).
+- Only moves fuel between tanks of the same group. The mixture carries across (blending).
 - Flow rate depends on the height difference and hose length. Without a pump, fuel cannot flow uphill.
 - Hoses can be joined end to end for longer runs.
 
