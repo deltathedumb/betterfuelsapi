@@ -299,11 +299,6 @@ class Checks
         var huge=new Tank(f,50000,50000);
         for(int i=0;i<10000;i++)huge.Consume(.0001f);
         Check(huge.Amount==49999,"small draws on a large tank");
-        var drainTank=new Tank(f,100,40);
-        var target=new DrainTarget{Custom=drainTank,Label="X",Unit="L"};
-        Check(Near(target.Remove(15),15) && Near(target.Amount,25) && target.Capacity==100,"radio drain removes physical units");
-        Check(Near(target.Remove(60),25) && target.Amount==0 && target.Remove(1)==0 && target.Remove(float.NaN)==0,"radio drain stops at empty");
-        Check(Invalid(()=>Api.EnableRadioDrain(0)) && Invalid(()=>Api.EnableRadioDrain(float.NaN)),"radio drain time validated");
         var r=new LicenseRule{All=new[]{"general:ManualService"},Any=new[]{"job:Hazmat1","custom:oil"}};
         Check(r.Missing(y=>y=="custom:oil")=="general:ManualService","mandatory license");
         Check(r.Missing(y=>y=="general:ManualService")!=null && r.Missing(y=>y!="job:Hazmat1")==null,"alternative licenses");
@@ -385,6 +380,7 @@ class Checks
             stub.Patch(AccessTools.Method(typeof(UnityEngine.Object),"IsNativeObjectAlive"),prefix:new HarmonyMethod(typeof(DeliveryCheck),"Alive"));
             Shares030();
             Feeds030();
+            DrainCheck.Test(stub,Check);
             stub.UnpatchAll(stub.Id);
         }
         CustomCars030();

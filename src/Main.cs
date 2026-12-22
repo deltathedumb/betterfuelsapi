@@ -140,14 +140,7 @@ namespace BetterFuelsApi
         }
         internal static void EnableDraining()
         {
-            Enable("drain",typeof(Draining.Lever),typeof(Draining.Flow),typeof(Draining.Disconnect),typeof(Draining.Freeze),typeof(Draining.DisplayAfterRefresh),typeof(Draining.Price),typeof(Draining.Reset),typeof(Draining.Checkout),typeof(Draining.Commit));
-        }
-        // The FUEL DRAIN radio mode. One Awake hook and no polling of our own.
-        internal static void Radio()
-        {
-            if(active.Contains("radio"))return;
-            Enable("radio",typeof(CommsDrain.Inject));
-            CommsDrain.AttachLoaded();
+            Enable("drain",typeof(Draining.Flow),typeof(Draining.Disconnect),typeof(Draining.Freeze),typeof(Draining.DisplayAfterRefresh),typeof(Draining.Price),typeof(Draining.Reset),typeof(Draining.Checkout),typeof(Draining.Commit));
         }
         internal static void Stations()
         {

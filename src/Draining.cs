@@ -21,6 +21,9 @@ namespace BetterFuelsApi
         public static void EnableDraining()=>Main.EnableDraining();
     }
 
+    // The game stops a reversed lever once the order is back to nothing. With draining on, it keeps going into the
+    // tank: the same movement first takes back what was added, then drains. Forward undoes a drain the same way.
+    // The tank changes only when the order is confirmed at the register, for $0.
     internal static class Draining
     {
         [ThreadStatic] internal static bool Physical;
@@ -30,9 +33,9 @@ namespace BetterFuelsApi
             internal TrainCar Car;
             internal int Index;
             internal CashRegisterModule.CashRegisterModuleData Row;
-            internal float Seconds,Quantity,UnitPrice;
+            internal float Quantity,UnitPrice;
             internal string Name;
-            internal bool Approved,Armed;
+            internal bool Approved,Moving;
             internal FluidReservoir Fluid;
             internal Tank Custom;
             internal List<ResourceContainer> Containers;
@@ -98,17 +101,22 @@ namespace BetterFuelsApi
             return pit.IsOccupied && r.Index==pit.SelectedIndex && r.Car && !r.Car.preventService &&
                 ReferenceEquals(r.Car,pit.SelectedCar) && ReferenceEquals(r.Row,m.Data);
         }
-        internal static bool Arm(LocoResourceModule m,PitStopStation station)
+        // Start a drain on the selected vehicle. reason is what to show when it can't, or null when the terminal's
+        // own status already says why (nothing connected, empty tank).
+        internal static bool Arm(LocoResourceModule m,PitStopStation station,out string reason)
         {
-            if(!station || !station.pitstop || !station.pitstop.IsOccupied || !m.IsReady || m.GetTotalUnitsInBasket()!=0)return false;
+            reason=null;
+            var t=Api.GetSharedTerminal(m);
+            bool custom=Binding.Modules.TryGetValue(m,out var binding) && binding.fuel!=null;
+            if(!custom && t?.SelectedCircuit==null && !CanDrain(m.resourceType))return false;   // Water, sand and repairs.
+            if(!station || !station.pitstop || !station.pitstop.IsOccupied || !m.IsReady)return false;
             var pit=station.pitstop;
             var car=pit.SelectedCar;
-            if(!car || car.preventService || !Api.HasLicense("general:ManualService") ||
-                SharedTerminal.Conflict(m,station,pit.SelectedIndex))return false;
-            var t=Api.GetSharedTerminal(m);
+            if(!car || car.preventService || !Api.HasLicense("general:ManualService"))return false;
+            if(m.GetTotalUnitsInBasket()!=0 || SharedTerminal.Conflict(m,station,pit.SelectedIndex)){reason="OTHER ORDER";return false;}
             if(t?.Guarded==true && Api.MissingLicense(t.SelectedId)!=null)return false;
-            var r=new Request{Car=car,Index=pit.SelectedIndex,Station=station,Type=m.resourceType,Row=m.Data,Armed=true};
-            if(Binding.Modules.TryGetValue(m,out var binding) && binding.fuel!=null)
+            var r=new Request{Car=car,Index=pit.SelectedIndex,Station=station,Type=m.resourceType,Row=m.Data};
+            if(custom)
             {
                 if(!binding.CanDrain(car))return false;
                 r.Custom=Api.GetTank(car,binding.fuel.Id);
@@ -121,7 +129,7 @@ namespace BetterFuelsApi
             }
             else
             {
-                if(!CanDrain(m.resourceType) || !(pit.SelectedCarParams is SimulatedCarPitStopParameters p))return false;
+                if(!(pit.SelectedCarParams is SimulatedCarPitStopParameters p))return false;
                 r.Containers=Tanks(p);
                 if(r.Containers==null)return false;
             }
@@ -130,46 +138,56 @@ namespace BetterFuelsApi
             Pending.Add(m,r);
             return true;
         }
-        [HarmonyPatch(typeof(LocoResourceModule),"OnValvePositionChange")]
-        internal static class Lever
+        // Move a pending drain by some units: more in reverse, less going forward. At zero the order is gone and the
+        // game's own filling takes over.
+        internal static void Preview(LocoResourceModule m,Request r,float units)
         {
-            static void Prefix(LocoResourceModule __instance,int __0,int ___flowMultiplier,PitStopStation ___pitStopStation)
+            r.Moving=false;
+            if(!Rules.Finite(units) || !Same(m,r) || !m.IsReady || SharedTerminal.Conflict(m,r.Station,r.Index))return;
+            float next=Math.Max(0,Math.Min(r.Available(),r.Quantity+units));
+            if(next==r.Quantity)return;
+            if(next<=0)Clear(m);
+            else
             {
-                var r=Get(__instance);
-                if(__0==0)
-                {
-                    if(r!=null && r.Quantity<=0)Clear(__instance);
-                    else if(r!=null)r.Armed=false;
-                    return;
-                }
-                if(__0!=1 || ___flowMultiplier!=0)return;
-                if(r!=null)r.Armed=true;
-                else Arm(__instance,___pitStopStation);
+                r.Quantity=next; r.Moving=true;
+                r.Row.unitsToBuy=next;r.Row.pricePerUnit=0;r.Row.resourceName="DRAIN "+r.Name;
             }
-        }
-        internal static void Preview(LocoResourceModule m, Request r,float seconds,float rate)
-        {
-            if(!r.Armed || !Same(m,r) || !m.IsReady || SharedTerminal.Conflict(m,r.Station,r.Index))
-            {r.Armed=false;return;}
-            r.Seconds+=seconds;
-            if(r.Seconds<2f)return;
-            float next=Math.Min(r.Available(),r.Quantity+rate*seconds);
-            if(next==r.Quantity || !Rules.Positive(next))return;
-            r.Quantity=next;
-            r.Row.unitsToBuy=next;r.Row.pricePerUnit=0;r.Row.resourceName="DRAIN "+r.Name;
             Changed(m)?.Invoke();
+        }
+        // The terminal whose lever is reversed with nothing it can drain, and when to look again.
+        static LocoResourceModule refused;
+        static string refusal;
+        static float retry;
+        // One frame of the lever. flow is -1 reversed, 1 forward and 0 neutral; units is how much flows this frame.
+        // Returns the pending drain, if any, and a message when the lever is reversed but can't drain.
+        internal static Request Step(LocoResourceModule m,PitStopStation station,int flow,float units,float now,out string message)
+        {
+            message=null;
+            var r=Get(m);
+            if(r!=null && !Same(m,r)){ Clear(m);Changed(m)?.Invoke();r=null; }
+            if(r==null)
+            {
+                // The game takes back a pending fill first, then stops. Carry on from there.
+                if(flow>=0 || m.UnitsToBuy>0)return null;
+                if(ReferenceEquals(refused,m) && now<retry && retry<=now+1){ message=refusal; return null; }
+                if(!Arm(m,station,out refusal)){ refused=m; retry=now+.25f; message=refusal; return null; }
+                r=Get(m);
+            }
+            if(flow!=0)Preview(m,r,-flow*units);
+            else { r.Moving=false; if(r.Quantity<=0)Clear(m); }
+            return Get(m);
         }
         [HarmonyPatch(typeof(LocoResourceModule),"Update")]
         internal static class Flow
         {
-            static void Postfix(LocoResourceModule __instance,int ___flowMultiplier,float ___flowRate)
+            // The bell rings when an order fills the tank. A drain is not one.
+            static void Prefix(LocoResourceModule __instance,ref bool ___limitHit){ if(Has(__instance))___limitHit=true; }
+            static void Postfix(LocoResourceModule __instance,int ___flowMultiplier,float ___flowRate,PitStopStation ___pitStopStation)
             {
-                var m=__instance;
-                var r=Get(m);
-                if(r==null || !TimeUtil.IsFlowing)return;
-                if(!Same(m,r)){Clear(m);Changed(m)?.Invoke();return;}
-                if(___flowMultiplier<0 && r.Armed)Preview(m,r,Time.deltaTime,___flowRate);
-                Display(m,r);
+                if((___flowMultiplier>=0 && Get(__instance)==null) || !TimeUtil.IsFlowing)return;
+                var r=Step(__instance,___pitStopStation,___flowMultiplier,___flowRate*Time.deltaTime,Time.time,out var message);
+                if(r!=null)Display(__instance,r);
+                else if(message!=null)__instance.statusText.text=message;
             }
         }
         [HarmonyPatch(typeof(LocoResourceModule),"UpdateResourceModule")]
@@ -183,18 +201,18 @@ namespace BetterFuelsApi
         }
         static void Display(LocoResourceModule m,Request r)
         {
-                if(r.Quantity<=0)
-                {
-                    if(r.Armed)m.statusText.text=r.Seconds<2?"DRAIN? "+Math.Ceiling(2-r.Seconds).ToString("0")+"s":"EMPTY";
-                    return;
-                }
-                m.statusText.text="DRAIN $0";
+                if(r.Quantity<=0)return;
+                m.statusText.text=r.Moving?"DRAINING":"PAY $0 TO DRAIN";
                 m.differenceValueText.text="-"+r.Quantity.ToString("N2");
                 m.pricePerUnitText.text="$0.00";
                 m.totalPriceText.text="$0.00";
-                // Keep CURRENT and the actual gauge on the physical level until checkout.
-                m.currentValueText.text=r.Available().ToString("N2");
-                m.indicator.UpdateIndicator(0,m.AbsoluteMaxValue,r.Available(),0);
+                // CURRENT and its needle stay on the physical level until checkout. The other needle shows what will be left.
+                float held=r.Available(),full=m.AbsoluteMaxValue;
+                m.currentValueText.text=held.ToString("N2");
+                IndicatorGauge now=m.indicator.currentIndicator,after=m.indicator.targetIndicator;
+                now.minValue=after.minValue=0; now.maxValue=after.maxValue=full;
+                after.minAngle=now.minAngle; after.maxAngle=now.maxAngle;
+                now.Value=held; after.Value=held-r.Quantity;
         }
         [HarmonyPatch(typeof(LocoResourceModule),"SetUnitsToBuy")]
         internal static class Freeze

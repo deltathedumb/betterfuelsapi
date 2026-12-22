@@ -31,7 +31,7 @@ Offline checks cover the API logic (83 checks, tests/results.txt). Everything th
 - [ ] Steam oil: STEAM CYLINDER OIL label on steam locos, engine oil grades refused for steam, ENGINE OIL 15W-40 on diesels
 - [ ] Debug controls: the UMM checkbox turns the panel on and is remembered; holding Alt shows the window and frees the mouse; Lock open keeps it after Alt is released (not clickable until Alt is held again); clicks on the window don't operate cab controls behind it; the window drags and scrolls. The panel fills and drains native, custom and reservoir tanks with a chosen grade; engine fuel and effects update; yard stock Empty/Full
 - [ ] Fill and drain sounds: custom clips load, native flow sound is silenced while they play
-- [ ] Radio FUEL DRAIN: blowdown sound plays and stops with the drain
+- [ ] Draining: with the lever held in reverse, a pending fill runs back to zero and carries on into the tank; forward undoes it and then fills; paying $0 removes the amount shown; Cancel and leaving the pit remove nothing; water, sand and repairs still stop at zero; no FUEL DRAIN mode on the comms radio
 - [ ] Engine sound: pitch and volume follow the grade on DE2, DE6, DH4, DM3 and S060/S282, the automatic change can be turned off, and an explicit `EngineSound` overrides it
 - [ ] Engine effects: D-ULTRA gives more power and less fuel use, wear and heat on a DE2/DE6/DH4/DM3 than B50; the engine starts and the effect fades after a standard top-up; EngineEffects false in BetterFuels restores stock behaviour
 - [ ] Steam effects: smokeless coal gives more boiler heat per shovel and thinner smoke on S060/S282, lignite the reverse
@@ -66,7 +66,7 @@ Tanks today hold one fuel type. Mixed fills of native tanks are tracked as one d
 Fuel moves by rail as well as from terminals.
 
 - A tank car can carry a fuel type as a tank: native tank cars carrying Diesel, and modded ones such as DV8KGalTankcar. The car's cargo amount and the tank stay in step.
-- Refuelling from a coupled tank car: a comms radio mode, next to FUEL DRAIN, transfers fuel from a tank car into a loco or tender in the same consist at a fixed rate, with the fill sound. The grade and mixture carry across.
+- Refuelling from a coupled tank car: a comms radio mode transfers fuel from a tank car into a loco or tender in the same consist at a fixed rate, with the fill sound. The grade and mixture carry across.
 - Fuel tenders for diesels: a tank car marked as a tender feeds the coupled loco's tank automatically, so long diesel runs can carry extra fuel.
 - Transfers are the groundwork for restocking stations by rail (see Future: Restock contracts).
 - Loading: a terminal can fill a tank car the same way it fills a loco, at stock price, for carrying to yards without that grade.

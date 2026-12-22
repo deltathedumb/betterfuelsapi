@@ -40,7 +40,7 @@ namespace BetterFuelsApi
         string[] ports=EngineSounds.DefaultPorts;
         bool drainable=true;
 
-        // Shown where a group needs a name, such as logs and the radio.
+        // Shown where a group needs a name, such as logs.
         public string DisplayName { get=>displayName; set=>displayName=string.IsNullOrWhiteSpace(value)?throw new ArgumentException("DisplayName"):value; }
         // Unit given to a FuelType that leaves Unit empty.
         public string DefaultUnit { get=>defaultUnit; set=>defaultUnit=string.IsNullOrWhiteSpace(value)?throw new ArgumentException("DefaultUnit"):value; }
@@ -70,7 +70,7 @@ namespace BetterFuelsApi
         public string SteamStandardName { get=>steamStandardName; set{ if(value!=null && (string.IsNullOrWhiteSpace(value) || value.Length>18))throw new ArgumentException("SteamStandardName"); steamStandardName=value; } }
         // The standard resource's label for this vehicle, or null for the game's own label.
         public string StandardNameFor(TrainCar car)=>SteamStandardName!=null && Api.IsSteam(car)?SteamStandardName:StandardName;
-        // False keeps this group out of terminal drain orders and the FUEL DRAIN radio mode.
+        // False stops the terminal lever at an empty order, as the game does, instead of draining the tank.
         public bool Drainable { get=>drainable; set=>drainable=value; }
         // How the group's fuels reach a vehicle. Null keeps a native group's own terminals as they are, and gives a
         // new group a hose, or a spout when its unit is kg or t.

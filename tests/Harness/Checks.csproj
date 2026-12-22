@@ -19,6 +19,7 @@
     <Compile Include="../../src/*.cs"/>
     <Compile Include="../Checks.cs"/>
     <Compile Include="../DeliveryCheck.cs"/>
+    <Compile Include="../DrainCheck.cs"/>
     <PackageReference Include="Lib.Harmony" Version="2.4.2"/>
     <Reference Include="UnityModManager;Assembly-CSharp;DV.ThingTypes;DV.Utils;DV.Common;DV.RailTrack;DV.Simulation;DV.Inventory;DV.Interaction;DV.CabControls.Spec;DV.LayeredAudio;Unity.TextMeshPro;Newtonsoft.Json;WorldStreamer;UnityEngine;UnityEngine.CoreModule;UnityEngine.PhysicsModule;UnityEngine.AssetBundleModule;UnityEngine.AnimationModule;UnityEngine.AudioModule;UnityEngine.UnityWebRequestModule;UnityEngine.UnityWebRequestAudioModule;UnityEngine.TextRenderingModule;UnityEngine.UI;UnityEngine.UIModule;UnityEngine.IMGUIModule;UnityEngine.InputLegacyModule;UnityEngine.ParticleSystemModule;LocoSim;DV.PitStops">
       <Private>true</Private>

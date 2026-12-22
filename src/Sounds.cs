@@ -16,7 +16,7 @@ namespace BetterFuelsApi
     public sealed class FuelSounds
     {
         public string Fill;    // Loops at the terminal while this grade flows in. Replaces the native flow sound.
-        public string Drain;   // Loops while this grade is drained at a terminal or with the comms radio.
+        public string Drain;   // Loops while this grade is drained at a terminal.
         public float Volume=1;
         internal void Check()
         {
