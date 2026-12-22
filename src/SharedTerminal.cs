@@ -18,6 +18,9 @@ namespace BetterFuelsApi
             !ReferenceEquals(m,null) && SharedTerminal.Index.TryGetValue(m,out var value)?value:null;
         public static IEnumerable<SharedTerminal> SharedTerminals => SharedTerminal.Snapshot();
         public static SharedTerminal CurrentDelivery => SharedTerminal.InProgress;
+        // The grade the debug controls are putting into a native container right now, or null.
+        // A mod that tracks grades in native containers reads it the way it reads CurrentDelivery.
+        public static FuelType FillingGrade { get; internal set; }
     }
 
     // One selection per physical module, shared by its entire basket.
@@ -140,8 +143,10 @@ namespace BetterFuelsApi
                 SelectedId=DefaultId;
                 if(custom!=null)custom.fuel=custom.initial;
             }
-            if(Module && originalLabel!=null)Module.resourceTypeText.text=originalLabel;
+            if(Module && originalLabel!=null)Module.resourceTypeText.text=StandardName??originalLabel;
         }
+        // The group's name for its standard resource, or null for the game's own label.
+        internal string StandardName => Native ? Api.GetGroup(Group)?.StandardName : null;
         internal static float Quote(float price,FuelType grade) => grade==null || price<=0?price:grade.Quote(price);
 
         [HarmonyPatch(typeof(LocoResourceModule),"ConnectTo")]
@@ -175,6 +180,11 @@ namespace BetterFuelsApi
                 live.Add(new WeakReference<SharedTerminal>(t));
                 __0.pitstop.CarExited+=t.Exited;
                 __0.pitstop.CarEntered+=t.Entered;
+                if(t.StandardName!=null && __instance.resourceTypeText)
+                {
+                    t.originalLabel=__instance.resourceTypeText.text;
+                    __instance.resourceTypeText.text=t.StandardName;
+                }
             }
         }
 
@@ -193,19 +203,20 @@ namespace BetterFuelsApi
                 if(!Index.TryGetValue(__instance,out var t)||!t.Native)return;
                 var m=__instance;
                 var f=Api.GetFuel(t.SelectedId);
-                if(f==null && t.originalLabel==null)
+                var standard=t.StandardName;
+                if(f==null && t.originalLabel==null && standard==null)
                 {
                     if(t.Station.pitstop.IsOccupied && !string.IsNullOrEmpty(m.resourceTypeText.text))
                         m.Data.resourceName=m.resourceTypeText.text;
                     return;
                 }
                 if(t.originalLabel==null)t.originalLabel=m.resourceTypeText.text;
-                string label=f?.Label()??t.originalLabel;
+                string label=f?.Label()??standard??t.originalLabel;
                 m.resourceTypeText.text=label;
                 m.Data.resourceName=label;
                 if(t.Guarded && t.Station.pitstop.IsOccupied)m.Data.car=t.Car;
                 if(!m.Data.resourceIcon)m.Data.resourceIcon=m.resourceType.ToV2().resourceIcon;
-                if(f==null)t.originalLabel=null;
+                if(f==null && standard==null)t.originalLabel=null;
             }
         }
 

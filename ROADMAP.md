@@ -21,7 +21,9 @@ Offline checks cover the API logic (83 checks, tests/results.txt). Everything th
 - [ ] Selector knob: hover, turning, label on the terminal screen, spring return, choice kept when the pit re-enters the same car
 - [ ] Shared terminal pricing: no snap-back to the base price, grade price shown and charged
 - [ ] Group cabinets: a new group (e.g. fuel oil) gets one cabinet per yard, placed beside the row without overlapping, and survives save and load
-- [ ] Stock page (BetterFuels): no clipping or overlap, buying stock, trust points
+- [ ] Stock page (BetterFuels): read-only, shows only the station's own grades, no clipping or overlap, scrolls, numbers rise as stock refills
+- [ ] DIESEL B7 (BetterFuels): label on every diesel terminal's standard position, before and after turning the knob and re-entering the pit
+- [ ] Debug controls: UMM panel fills and drains native, custom and reservoir tanks with a chosen grade; engine fuel and effects update; yard stock Empty/Full
 - [ ] Fill and drain sounds: custom clips load, native flow sound is silenced while they play
 - [ ] Radio FUEL DRAIN: blowdown sound plays and stops with the drain
 - [ ] Engine sound: pitch and volume follow the grade on DE2, DE6, DH4, DM3 and S060/S282, the automatic change can be turned off, and an explicit `EngineSound` overrides it
@@ -129,7 +131,7 @@ The API side of the official addon's restock contracts and tools (see Official a
 
 A built-in developer mode, off by default and turned on from the UMM settings page. Nothing changes for players who leave it off.
 
-- Debug panel (through BetterModUI if present): tanks, mixtures, effects, stock and registered fuels for the current car and station.
+- Debug panel: the first part is in 0.3.0 (fill, drain and set tanks with any grade, engine fuel and effects, yard stock). Still to come: mixtures in detail, registered fuels, BetterModUI support.
 - Hot reload: re-read packs in game without restarting.
 - Cheats for testing: set tank contents, spawn a fuel or tank car, fill or empty a station's stock, skip ageing time.
 - Validation report: every loaded pack and its warnings in one list.
@@ -181,7 +183,7 @@ A separate mod, published alongside BetterFuelsApi and built only on its public 
 - The only way stations get their stock back: when a station's fuel stock runs low or empty, a contract is generated automatically to refill it. No contracts are generated for stations that are well stocked.
 - The contract asks for tank cars of that fuel to be delivered to the station's restock area and unloaded there. The job completes once the stock is refilled.
 - Generated through CareerManagerAPI like other jobs, and paid on completion.
-- Replaces the trust system: stock no longer depends on trust points, only on deliveries.
+- Replaces the hourly refill (trust points were removed in BetterFuels 0.4.0): stock only comes back through deliveries.
 
 ## Unsorted ideas
 

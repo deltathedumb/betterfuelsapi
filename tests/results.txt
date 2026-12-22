@@ -30,7 +30,7 @@ PASS inert engine input excluded
 PASS per-car save retains native and unregistered data
 PASS pooled car cleanup
 PASS no implicit stations
-PASS no default UI, polling or equipment
+PASS only the debug panel UI, no polling or equipment
 PASS bundle requires a caller asset directory
 PASS duplicate registration blocked
 PASS per-livery oil supply mode
@@ -40,8 +40,10 @@ PASS foreign circuit rejected on load
 PASS restore respects smaller fluid capacity
 PASS invalid oil life rejected
 PASS fluid circuit cannot burn as fuel
-PASS shared grade activates no placement or UI
+PASS shared grade activates no placement or extra UI
 PASS locked grade rejected
+PASS standard name limited to 18 characters
+PASS standard name set, no debug fill in progress
 PASS license unlocks grade
 PASS incompatible terminal rejected
 PASS pending basket protected
@@ -105,4 +107,4 @@ PASS parsed Diesel-Grades.json
 PASS parsed S040-Oil.json
 PASS parsed Stock-Stops.json
 PASS parsed BetterFuels.json
-107 checks passed.
+109 checks passed.

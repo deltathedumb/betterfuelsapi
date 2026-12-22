@@ -289,7 +289,7 @@ class Checks
         Check(Api.GetStopStatus("unregistered")=="Unregistered","no implicit stations");
         var entry=(UnityModManagerNet.UnityModManager.ModEntry)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(UnityModManagerNet.UnityModManager.ModEntry));
         BetterFuelsApi.Main.Load(entry);
-        Check(entry.OnGUI==null && entry.OnUpdate==null && Api.Models.Count==0,"no default UI, polling or equipment");
+        Check(entry.OnGUI==(Action<UnityModManagerNet.UnityModManager.ModEntry>)DebugPanel.OnGUI && entry.OnUpdate==null && Api.Models.Count==0,"only the debug panel UI, no polling or equipment");
         Check(Invalid(()=>Api.RegisterDefinitions("{\"Stops\":[{\"Id\":\"x\",\"Fuel\":\"dv.oil\",\"Bundle\":\"x\",\"Prefab\":\"y\",\"Offset\":[1,2,3]}]}")),"bundle requires a caller asset directory");
         Api.RegisterFuel(Grade("check.collision"));
         Check(Invalid(()=>Api.RegisterFuel(Grade("check.collision"))),"duplicate registration blocked");
@@ -312,8 +312,13 @@ class Checks
         shared.Licenses.All=new[]{"custom:premium"};
         shared.StockPriceFactor=1.2f;
         Api.RegisterFuel(shared);
-        Check(entry.OnUpdate==null && entry.OnGUI==null && Api.GetFuelGroup("dv.diesel").Single()==shared,"shared grade activates no placement or UI");
+        Check(entry.OnUpdate==null && entry.OnGUI==(Action<UnityModManagerNet.UnityModManager.ModEntry>)DebugPanel.OnGUI && Api.GetFuelGroup("dv.diesel").Single()==shared,"shared grade activates no placement or extra UI");
         Check(SharedTerminal.Reject(shared.Id,"dv.diesel","dv.diesel",false)=="custom:premium","locked grade rejected");
+        var dieselGroup=Api.GetGroup("dv.diesel");
+        Check(Invalid(()=>dieselGroup.StandardName="A NAME FAR TOO LONG FOR IT") && dieselGroup.StandardName==null,"standard name limited to 18 characters");
+        dieselGroup.StandardName="DIESEL B7";
+        Check(dieselGroup.StandardName=="DIESEL B7" && Api.FillingGrade==null,"standard name set, no debug fill in progress");
+        dieselGroup.StandardName=null;
         Api.RegisterLicense("premium",()=>true);
         Check(SharedTerminal.Reject(shared.Id,"dv.diesel","dv.diesel",false)==null,"license unlocks grade");
         Check(SharedTerminal.Reject(shared.Id,"dv.coal","dv.coal",false)!=null,"incompatible terminal rejected");

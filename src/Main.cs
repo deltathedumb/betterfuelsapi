@@ -23,6 +23,7 @@ namespace BetterFuelsApi
         public static bool Load(UnityModManager.ModEntry entry)
         {
             mod=entry??throw new ArgumentNullException(nameof(entry));
+            entry.OnGUI=DebugPanel.OnGUI;
             try { if(CustomCars.Start()) StartUpdate(); }
             catch(Exception e){ WarnOnce("Custom Car Loader support unavailable: "+e.Message); }
             return true;

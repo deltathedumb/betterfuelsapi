@@ -10,12 +10,22 @@ namespace BetterFuelsApi
         // Lets one mod limit yard grades (fuels with TerminalYards) to a stock it manages.
         // available(yard,fuelId) returns the units on hand, or null for no limit.
         // sold(yard,fuelId,units) runs on the main thread after a paid delivery of that grade.
-        public static void RegisterStock(Func<string,string,float?> available,Action<string,string,float> sold)
+        // set(yard,fuelId,units), optional, puts a level directly: the debug controls use it. The provider clamps
+        // units to its capacity, so float.MaxValue means full.
+        public static void RegisterStock(Func<string,string,float?> available,Action<string,string,float> sold,Action<string,string,float> set=null)
         {
             if(available==null)throw new ArgumentNullException(nameof(available));
             if(stockLevel!=null)throw new InvalidOperationException("A stock provider is already registered.");
             stockLevel=available;
             stockSold=sold;
+            stockSet=set;
+        }
+        static Action<string,string,float> stockSet;
+        internal static bool CanSetStock => stockSet!=null;
+        internal static void SetStock(string yard,string fuelId,float units)
+        {
+            try { stockSet?.Invoke(yard,fuelId,Math.Max(0,units)); }
+            catch(Exception e){ Main.WarnOnce("Stock set "+yard+" / "+fuelId+": "+e.Message); }
         }
         // Units of a yard grade on hand at a yard, or null when the grade is unlimited there.
         public static float? GetStock(string yard,string fuelId)

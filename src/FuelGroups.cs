@@ -63,6 +63,9 @@ namespace BetterFuelsApi
         // Ignition temperature of the standard fuel. Starting is ReferenceIgnitionC ÷ the type's IgnitionC. 0 turns it off.
         public float ReferenceIgnitionC { get=>referenceIgnitionC; set{ if(!Rules.NonNegative(value))throw new ArgumentException("ReferenceIgnitionC"); referenceIgnitionC=value; } }
         static float PerQuality(float v,string name)=>v>=-2 && v<=2?v:throw new ArgumentException(name);
+        // Terminal label for a native group's standard resource, such as "DIESEL B7". Null keeps the game's label.
+        public string StandardName { get=>standardName; set{ if(value!=null && (string.IsNullOrWhiteSpace(value) || value.Length>18))throw new ArgumentException("StandardName"); standardName=value; } }
+        string standardName;
         // False keeps this group out of terminal drain orders and the FUEL DRAIN radio mode.
         public bool Drainable { get=>drainable; set=>drainable=value; }
 
