@@ -24,6 +24,8 @@ namespace BetterFuelsApi
         {
             mod=entry??throw new ArgumentNullException(nameof(entry));
             entry.OnGUI=DebugPanel.OnGUI;
+            DebugPanel.Start(entry);
+            if(DebugPanel.Enabled)StartUpdate();
             try { if(CustomCars.Start()) StartUpdate(); }
             catch(Exception e){ WarnOnce("Custom Car Loader support unavailable: "+e.Message); }
             return true;
@@ -145,6 +147,8 @@ namespace BetterFuelsApi
         static void Update(UnityModManager.ModEntry entry,float dt)
         {
             try { CustomCars.Tick(); } catch(Exception e){ WarnOnce(e.ToString()); }
+            if(DebugPanel.Enabled)
+                try { DebugPanel.Ensure(); } catch(Exception e){ WarnOnce("Debug panel: "+e.Message); }
             if(Time.realtimeSinceStartup<next)return;
             next=Time.realtimeSinceStartup+2;
             if(active.Contains("cabinets"))

@@ -23,7 +23,7 @@ Offline checks cover the API logic (83 checks, tests/results.txt). Everything th
 - [ ] Group cabinets: a new group (e.g. fuel oil) gets one cabinet per yard, placed beside the row without overlapping, and survives save and load
 - [ ] Stock page (BetterFuels): read-only, shows only the station's own grades, no clipping or overlap, scrolls, numbers rise as stock refills
 - [ ] DIESEL B7 (BetterFuels): label on every diesel terminal's standard position, before and after turning the knob and re-entering the pit
-- [ ] Debug controls: UMM panel fills and drains native, custom and reservoir tanks with a chosen grade; engine fuel and effects update; yard stock Empty/Full
+- [ ] Debug controls: the UMM checkbox turns the panel on and is remembered; holding Alt shows the window and frees the mouse; Lock open keeps it after Alt is released (not clickable until Alt is held again); clicks on the window don't operate cab controls behind it; the window drags and scrolls. The panel fills and drains native, custom and reservoir tanks with a chosen grade; engine fuel and effects update; yard stock Empty/Full
 - [ ] Fill and drain sounds: custom clips load, native flow sound is silenced while they play
 - [ ] Radio FUEL DRAIN: blowdown sound plays and stops with the drain
 - [ ] Engine sound: pitch and volume follow the grade on DE2, DE6, DH4, DM3 and S060/S282, the automatic change can be turned off, and an explicit `EngineSound` overrides it

@@ -11,21 +11,103 @@ using UnityModManagerNet;
 
 namespace BetterFuelsApi
 {
-    // Debug controls in the BetterFuelsApi entry of the Unity Mod Manager window. Off until ticked each session.
-    // Nothing here is saved by itself: changes go into the car and stock state the game already saves.
+    // Debug controls in a window over the game, shown while Alt is held. Turned on from the BetterFuelsApi entry
+    // of the Unity Mod Manager window; that choice is the only thing written to disk (debug-panel.on in the mod folder).
+    // Hold Alt to show the window and free the mouse. Tick "Lock open" to keep it on screen after Alt is released;
+    // the mouse then goes back to the game, and holding Alt again makes the window clickable.
+    // Changes go into the car and stock state the game already saves.
     internal static class DebugPanel
     {
-        static bool open;
         static TrainCar picked;
         static readonly Dictionary<string,int> choice=new Dictionary<string,int>();
         static string note="";
+        static GameObject host;
+        const string Flag="debug-panel.on";
+
+        static string FlagPath(UnityModManager.ModEntry e)=>e?.Path==null?null:System.IO.Path.Combine(e.Path,Flag);
+        internal static bool Enabled { get; private set; }
+
+        // Called from Main.Load. Reads the saved choice; creates nothing until the game is running and it is on.
+        internal static void Start(UnityModManager.ModEntry entry)
+        {
+            try { var path=FlagPath(entry); Enabled=path!=null && System.IO.File.Exists(path); }
+            catch { Enabled=false; }
+        }
 
         internal static void OnGUI(UnityModManager.ModEntry entry)
         {
-            open=GUILayout.Toggle(open," Show debug controls (for testing; changes are not undone)");
-            if(!open)return;
-            try { Draw(); }
-            catch(Exception e){ GUILayout.Label("Debug controls failed: "+e.Message); Main.WarnOnce("Debug controls: "+e); }
+            bool on=GUILayout.Toggle(Enabled," Debug panel: hold Alt in game to show it (for testing; changes are not undone)");
+            if(on==Enabled)return;
+            Enabled=on;
+            try
+            {
+                var path=FlagPath(entry);
+                if(path!=null){ if(on)System.IO.File.WriteAllText(path,"Delete this file or untick the box in UMM to turn the debug panel off.\n"); else if(System.IO.File.Exists(path))System.IO.File.Delete(path); }
+            }
+            catch(Exception e){ Main.WarnOnce("Debug panel setting not saved: "+e.Message); }
+            if(on)Ensure();
+            else if(host){ UnityEngine.Object.Destroy(host); host=null; }
+        }
+
+        // The overlay object, created on first use and kept across scene loads.
+        internal static void Ensure()
+        {
+            if(!Enabled || host)return;
+            host=new GameObject("BetterFuelsApi debug panel");
+            UnityEngine.Object.DontDestroyOnLoad(host);
+            host.AddComponent<DebugOverlay>();
+        }
+
+        internal sealed class DebugOverlay : MonoBehaviour
+        {
+            bool locked,freed;
+            CursorLockMode savedLock;
+            bool savedVisible;
+            Rect window=new Rect(20,20,980,620);
+            Vector2 scroll;
+            static bool Alt => Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+            bool Visible => Alt || locked;
+
+            void LateUpdate()
+            {
+                // Free the mouse only while Alt is held, every frame, since the game re-locks it.
+                if(Alt)
+                {
+                    if(!freed){ savedLock=Cursor.lockState; savedVisible=Cursor.visible; freed=true; }
+                    Cursor.lockState=CursorLockMode.None;
+                    Cursor.visible=true;
+                }
+                else Release();
+            }
+            void Release()
+            {
+                if(!freed)return;
+                freed=false;
+                Cursor.lockState=savedLock;
+                Cursor.visible=savedVisible;
+            }
+            void OnDisable()=>Release();
+
+            void OnGUI()
+            {
+                if(!Visible)return;
+                GUI.enabled=Alt;   // Locked open without Alt: visible, not clickable.
+                window=GUILayout.Window(0x42465041,window,Body,"BetterFuelsApi debug  (hold Alt to use)");
+                GUI.enabled=true;
+            }
+            void Body(int id)
+            {
+                GUI.enabled=Alt;
+                GUILayout.BeginHorizontal();
+                locked=GUILayout.Toggle(locked," Lock open (stays on screen after Alt is released)");
+                GUILayout.FlexibleSpace();
+                GUILayout.EndHorizontal();
+                scroll=GUILayout.BeginScrollView(scroll,GUILayout.Height(window.height-60));
+                try { Draw(); }
+                catch(Exception e){ GUILayout.Label("Debug controls failed: "+e.Message); Main.WarnOnce("Debug controls: "+e); }
+                GUILayout.EndScrollView();
+                GUI.DragWindow(new Rect(0,0,10000,22));
+            }
         }
 
         static void Draw()
