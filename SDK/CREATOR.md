@@ -24,18 +24,29 @@ For debugging, call Api.GetServicePointReport() once from a loaded world to obta
 
 A Custom Car Loader (CCL) car mod is usually only a ccl_bundle with no code, so it cannot call the API. Put a file named BetterFuels.json in the car mod's folder, next to ccl_bundle, and add BetterFuelsApi to the car mod's Info.json requirements. When CCL is installed, BetterFuelsApi loads that file once CCL has loaded the mod's cars. Nothing is scanned when CCL is not installed. Other mods should keep calling Api.RegisterDefinitions.
 
-The file uses the normal definition format below, with two additions for Liveries in Tanks, Engines and Burners:
+The file uses the normal definition format below, with two additions for Liveries in Tanks, Engines, Burners and Feeds:
 
 - Leave Liveries out, or give an empty list, to cover every livery CCL loaded from that mod.
 - A CCL car id in Liveries stands for all of that car's liveries. Livery ids, including native ones, are used as written.
 
-SDK/Examples/CCL/BetterFuels.json gives a fuel-oil tank to every livery in the mod and a burner to one car. Asset paths (Stop bundles, sounds) are relative to the car mod's folder. A broken file is reported in the UMM log under the car mod's id and nothing from it is registered.
+Feeds is the car's own say in how it is filled. It beats whatever the fuel's mod chose, including FuelFeedSetup overrides:
+
+```json
+"Feeds": [
+  {"Group":"example.fueloil", "Feed":"LeverOnly"},
+  {"Group":"dv.diesel", "Feed":"LeverOnly", "Liveries":["MyShunter"]}
+]
+```
+
+Name one Fuel, or a Group for all of its fuels; a rule for the fuel beats a rule for its group. Native groups (dv.diesel, dv.coal, dv.water, dv.oil, dv.sand, dv.charge) work too, so a car with no fuel cap can still fill at the original diesel terminal. Feed is Hose, Spout, LeverOnly or Terminal; see "Hose, spout or lever". To keep the hose, give the car CCL's DE2 fuel cap (or BE2 charge port); for a spout, a LocoResourceReceiverProxy of the tower's resource. A car mod with code can call Api.RegisterFeed with a FuelFeedSetup function instead.
+
+SDK/Examples/CCL/BetterFuels.json gives a fuel-oil tank to every livery in the mod, and a burner and lever-only filling to one car. Asset paths (Stop bundles, sounds) are relative to the car mod's folder. A broken file is reported in the UMM log under the car mod's id and nothing from it is registered.
 
 CCL cars built on native engine types (diesel-electric, diesel-hydraulic, diesel-mechanical, steam) already take native-group grades, so they get yard grades, engine sound and the selector knob without a BetterFuels.json. Add one only for custom tanks, burners, engine settings or new fuels.
 
 ## Definition format
 
-Use a JSON object containing any combination of Groups, Fuels, Tanks, Stops, Burners and Engines arrays. The SDK examples are inputs for a dependent mod, except CCL/BetterFuels.json, which belongs in a CCL car mod's folder. Give every fuel and stop a unique, stable ID of up to 96 letters, numbers, dots, underscores or hyphens, beginning with a letter or number. The dv. prefix belongs to the game. ID matching is case sensitive. Unknown JSON properties reject the pack. Check the UMM log before loading a career.
+Use a JSON object containing any combination of Groups, Fuels, Tanks, Feeds, Stops, Burners and Engines arrays. The SDK examples are inputs for a dependent mod, except CCL/BetterFuels.json, which belongs in a CCL car mod's folder. Give every fuel and stop a unique, stable ID of up to 96 letters, numbers, dots, underscores or hyphens, beginning with a letter or number. The dv. prefix belongs to the game. ID matching is case sensitive. Unknown JSON properties reject the pack. Check the UMM log before loading a career.
 
 ### Fuel groups and fuel types (0.3.0)
 
@@ -162,11 +173,36 @@ Api.RegisterTank(new TankSpec{ Fuel="example.fueloil.heavy", Liveries=new[]{"MyO
 ```
 
 - The cabinet is a copy of an original terminal at that service point: the one for Cabinet (Fuel, Oil, Coal, Water, Sand or ElectricCharge, from the group's first grade by ID), else the oil terminal, else any. Without Cabinet, electric fuels copy the charging terminal and everything else copies the diesel terminal.
-- It stands one bay beyond the end of the terminal row away from the register, at the row's own spacing. Each further new group at that yard goes one more bay out. Nothing else at the service point moves.
-- It uses the service point's vehicle selector and register and fills the vehicle's tank for the selected grade (RegisterTank or AttachTank). The copied hose is removed. Delivery works like the platform equipment of a custom stop.
+- It stands at the end of the terminal row away from the register, clear of the diesel pump. Each further new group at that yard goes beyond the last. Nothing else at the service point moves.
+- It uses the service point's vehicle selector and register and fills the vehicle's tank for the selected grade (RegisterTank or AttachTank). Its equipment follows FuelFeedSetup, below.
 - With two or more grades of the group at a yard the cabinet gets the same selector knob as the original terminals. Its first position is the group's first grade by ID. Grades the vehicle has no tank for are skipped.
 - RegisterStock, licenses and draining apply to these grades as to any other yard grade. The UMM log records each cabinet added and any reason one could not be placed.
 - These cabinets are not copied into the templates of custom stops.
+
+### Hose, spout or lever (0.3.0)
+
+A new fuel needs a real connection to the vehicle unless you say otherwise. FuelFeedSetup decides, per fuel and per vehicle:
+
+| FuelFeed | Filling needs | Cabinet equipment |
+|---|---|---|
+| Hose | The hose plugged into the vehicle | A copy of the diesel pump and hose, or the charging cable for electric fuels |
+| Spout | The vehicle's hatch under the spout | Stands at the yard's coal or water tower and shares its spout |
+| LeverOnly | Nothing | None |
+| Terminal | Whatever the terminal already has | None added |
+
+- New groups default to Hose, or Spout when the unit is kg or t. Native groups default to Terminal, so grades of diesel, coal, oil and the rest behave as before.
+- Override FuelFeedSetup on a FuelType or a FuelGroup subclass, or set Feed on either, in code or JSON (`"Feed":"LeverOnly"`). The type's own answer comes first, then its group's. car is null while a cabinet is being placed; return the general answer then.
+- Vehicles have the last word: Api.RegisterFeed, or Feeds in a definition pack, sets it per livery. Api.GetFuelFeed(id, car) returns the result.
+- Give a group's grades the same feed. The first grade by ID places the cabinet: a Spout group goes to the coal tower (kg, t or Cabinet Coal) or the water tower (others). In a yard without that tower the cabinet stands at the main service point and reads NO SPOUT HERE for vehicles that need one.
+- A hose fits vehicles with a PlugSocket for the diesel hose (every native diesel) or the charging cable. A spout needs a LocoResourceReceiver of the tower's resource. A vehicle that holds the fuel but has no matching part reads NO FILLER, can't be filled, and is named in the UMM log with what to add.
+- Custom stops are unchanged: Equipment says how they connect. A vehicle's own Feeds rule still applies to them.
+
+```csharp
+sealed class Biogas : FuelGroup.FuelType
+{
+    public override FuelFeed FuelFeedSetup(TrainCar car) => FuelFeed.LeverOnly;
+}
+```
 
 ### Engine sound (0.3.0)
 

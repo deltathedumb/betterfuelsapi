@@ -77,10 +77,13 @@ namespace BetterFuelsApi
         static IEnumerable<LocoResourceModule> Modules(PitStopStation s)=>
             s.locoResourceModules && s.locoResourceModules.resourceModules!=null?s.locoResourceModules.resourceModules.Where(m=>m):Enumerable.Empty<LocoResourceModule>();
         // A terminal can't move while it is filling or its hose is in someone's hand or on a vehicle.
-        static bool InUse(PitStopStation s)=>Modules(s).Any(m=>m.IsFlowing || (m.resourceHose &&
-            (m.resourceHose.IsHeldInHand || (m.resourceHose.Socket && !m.resourceHose.Socket.transform.IsChildOf(m.transform)))));
+        static bool InUse(PitStopStation s)=>Modules(s).Any(m=>
+        {
+            var hose=Feeds.Hose(m);
+            return m.IsFlowing || (hose && (hose.IsHeldInHand || (hose.Socket && !hose.Socket.transform.IsChildOf(Cabinet(m)))));
+        });
         // The whole cabinet of a terminal: its lever, screen, gauge, hose and any selector knob are children of it.
-        static Transform Cabinet(LocoResourceModule m)
+        internal static Transform Cabinet(LocoResourceModule m)
         {
             var added=m.GetComponentInParent<GroupCabinet>();
             return added?added.transform:m.transform;

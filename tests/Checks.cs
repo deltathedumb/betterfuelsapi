@@ -186,6 +186,46 @@ class Checks
             && Near(graded.smokeDensityReadOut.Value,Math.Min(1,stock.smokeDensityReadOut.Value*c.Emissions)),"firebox pollution and smoke follow emissions");
         h.UnpatchAll(h.Id);
     }
+    // A fuel that decides per vehicle, as a mod would.
+    sealed class BucketFuel : FuelGroup.FuelType
+    {
+        public override FuelFeed FuelFeedSetup(TrainCar car)=>car?FuelFeed.LeverOnly:throw new InvalidOperationException("no car");
+    }
+    static TrainCar CarOf(string livery)
+    {
+        var car=(TrainCar)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(TrainCar));
+        car.carLivery=(DV.ThingTypes.TrainCarLivery)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(DV.ThingTypes.TrainCarLivery));
+        car.carLivery.id=livery;
+        return car;
+    }
+    // Needs the Unity null-check stub.
+    static void Feeds030()
+    {
+        const string oil="check.fueloil.light";
+        var plain=CarOf("check.plain"); var own=CarOf("check.own");
+        Check(Api.GetFuelFeed(oil,null)==FuelFeed.Hose && Api.GetFuelFeed(oil,plain)==FuelFeed.Hose,"a new liquid needs a hose");
+        var wood=Grade("check.wood"); wood.Unit="kg"; wood.Group="check.woodgroup"; Api.RegisterFuel(wood);
+        Check(Api.GetFuelFeed(wood.Id,plain)==FuelFeed.Spout,"a new solid needs a spout");
+        Check(Api.GetFuelFeed("check.super",plain)==FuelFeed.Terminal && Api.GetFuelFeed("dv.oil",plain)==FuelFeed.Terminal && Api.GetFuelFeed("nothing",plain)==FuelFeed.Terminal,"native terminals and their grades keep their own equipment");
+        Api.GetGroup("check.woodgroup").Feed=FuelFeed.LeverOnly;
+        Check(Api.GetFuelFeed(wood.Id,plain)==FuelFeed.LeverOnly,"group setting used");
+        wood.Change(f=>f.Feed=FuelFeed.Hose);
+        Check(Api.GetFuelFeed(wood.Id,plain)==FuelFeed.Hose && Invalid(()=>wood.Change(f=>f.Feed=(FuelFeed)9)) && wood.Feed==FuelFeed.Hose,"fuel setting beats its group, bad value rolled back");
+        var bucket=new BucketFuel{Id="check.bucket",Name="BUCKET",Unit="L",Price=1,MJPerUnit=30,Group="check.fueloil"};
+        Api.RegisterFuel(bucket);
+        Check(Api.GetFuelFeed(bucket.Id,plain)==FuelFeed.LeverOnly,"FuelFeedSetup override used");
+        Check(Api.GetFuelFeed(bucket.Id,null)==FuelFeed.Terminal,"a failing override falls back to the terminal");
+        // The vehicle has the last word.
+        Api.Install(Pack.Parse(CustomCars.Prepare(@"{""Feeds"":[{""Group"":""check.fueloil"",""Feed"":""LeverOnly""},{""Group"":""dv.diesel"",""Feed"":""LeverOnly"",""Liveries"":[""CheckCar""]}]}",
+            new List<(string Car,List<string> Liveries)>{("CheckCar",new List<string>{"check.own"}),("CheckTender",new List<string>{"check.tender"})})),null);
+        Check(Api.GetFuelFeed(oil,own)==FuelFeed.LeverOnly && Api.GetFuelFeed(oil,CarOf("check.tender"))==FuelFeed.LeverOnly && Api.GetFuelFeed(oil,plain)==FuelFeed.Hose,"CCL pack overrides a group for its own cars only");
+        Check(Api.GetFuelFeed("dv.diesel",own)==FuelFeed.LeverOnly && Api.GetFuelFeed("check.super",own)==FuelFeed.LeverOnly && Api.GetFuelFeed("dv.diesel",CarOf("check.tender"))==FuelFeed.Terminal,"CCL pack overrides native terminals and their grades");
+        Api.RegisterFeed(new FeedSpec{Fuel=oil,Liveries=new[]{"check.own"},FuelFeedSetup=c=>c==own?FuelFeed.Spout:FuelFeed.Hose});
+        Check(Api.GetFuelFeed(oil,own)==FuelFeed.Spout && Api.GetFuelFeed(bucket.Id,own)==FuelFeed.LeverOnly,"a car's rule for one fuel beats its rule for the group, and can be code");
+        Check(Invalid(()=>Api.RegisterFeed(new FeedSpec{Fuel=oil,Liveries=new[]{"check.new","check.own"},Feed=FuelFeed.Hose})) && !Api.HasFeed("check.new",oil),"duplicate feed rejected whole");
+        Check(Invalid(()=>Pack.Parse(@"{""Feeds"":[{""Fuel"":""a"",""Feed"":""Funnel"",""Liveries"":[""x""]}]}")) && Invalid(()=>Pack.Parse(@"{""Feeds"":[{""Fuel"":""a"",""Group"":""b"",""Feed"":""Hose"",""Liveries"":[""x""]}]}"))
+            && Invalid(()=>Pack.Parse(@"{""Feeds"":[{""Fuel"":""a"",""Liveries"":[""x""]}]}")) && Invalid(()=>Pack.Parse(@"{""Feeds"":[{""Fuel"":""a"",""Feed"":""Hose""}]}")),"bad feeds rejected");
+    }
     static readonly List<(string Car,List<string> Liveries)> ExampleCars=new List<(string,List<string>)>{
         ("ExampleOilLoco",new List<string>{"ExampleOilLoco","ExampleOilLocoGreen"}),
         ("ExampleOilTender",new List<string>{"ExampleOilTender"})};
@@ -344,6 +384,7 @@ class Checks
             var stub=new Harmony("local.betterfuelsapi.shares");
             stub.Patch(AccessTools.Method(typeof(UnityEngine.Object),"IsNativeObjectAlive"),prefix:new HarmonyMethod(typeof(DeliveryCheck),"Alive"));
             Shares030();
+            Feeds030();
             stub.UnpatchAll(stub.Id);
         }
         CustomCars030();

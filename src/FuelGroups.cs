@@ -72,6 +72,10 @@ namespace BetterFuelsApi
         public string StandardNameFor(TrainCar car)=>SteamStandardName!=null && Api.IsSteam(car)?SteamStandardName:StandardName;
         // False keeps this group out of terminal drain orders and the FUEL DRAIN radio mode.
         public bool Drainable { get=>drainable; set=>drainable=value; }
+        // How the group's fuels reach a vehicle. Null keeps a native group's own terminals as they are, and gives a
+        // new group a hose, or a spout when its unit is kg or t.
+        public FuelFeed? Feed { get=>feed; set{ Feeds.Valid(value); feed=value; } }
+        FuelFeed? feed;
 
         // ---- Hooks. Override in a subclass to change behaviour for every type in the group. ----
 
@@ -104,6 +108,10 @@ namespace BetterFuelsApi
         // Whether a yard's terminals sell this type.
         public virtual bool Sells(FuelType f,string yard)=>
             f.TerminalYards!=null && yard!=null && f.TerminalYards.Contains(yard,StringComparer.OrdinalIgnoreCase);
+        // How a type reaches a vehicle. Return FuelFeed.LeverOnly for a fuel that needs no hose or spout. f is null for
+        // a native group's standard resource. car is null while a cabinet is being placed. A vehicle's own FeedSpec wins.
+        public virtual FuelFeed FuelFeedSetup(FuelType f,TrainCar car)=>
+            Feed ?? (Native?FuelFeed.Terminal:Feeds.Default(f?.Unit??DefaultUnit));
         // Extra rules for types in this group. Return a reason to refuse one, or null.
         public virtual string Validate(FuelType f)=>null;
 
@@ -138,6 +146,8 @@ namespace BetterFuelsApi
             public string Cabinet;
             // Which locomotives may take it: "Steam", "Diesel" (anything without a firebox) or null for any.
             public string ForEngine;
+            // Hose, Spout, LeverOnly or Terminal. Null asks the group. See FuelFeedSetup.
+            public FuelFeed? Feed;
             [JsonIgnore] internal string Folder;
             // Null when this vehicle may take the type, otherwise the reason it may not.
             public string RefuseFor(TrainCar car)=>
@@ -164,6 +174,8 @@ namespace BetterFuelsApi
             public virtual EngineEffects EngineEffects()=>
                 (GroupInfo?.EngineEffects(this) ?? BetterFuelsApi.EngineEffects.Standard).With(Effects);
             public virtual string Label()=>GroupInfo?.Label(this) ?? Name;
+            // How this fuel reaches a vehicle. car is null while a cabinet is being placed.
+            public virtual FuelFeed FuelFeedSetup(TrainCar car)=>Feed ?? GroupInfo?.FuelFeedSetup(this,car) ?? FuelFeed.Terminal;
             [JsonIgnore] public string[] EngineSoundPorts => EngineSound?.Ports ?? GroupInfo?.EngineSoundPorts ?? EngineSounds.DefaultPorts;
 
             // Apply an edit to a registered (or unregistered) type. The result is checked as at registration;
@@ -203,6 +215,7 @@ namespace BetterFuelsApi
                     throw new ArgumentException("TerminalYards requires a group and valid yard IDs");
                 if(Cabinet!=null && (!Enum.TryParse<ResourceType>(Cabinet,out var slot) || !Rules.Stock.ContainsValue(slot)))
                     throw new ArgumentException("Cabinet must be Fuel, Oil, Coal, Water, Sand or ElectricCharge");
+                Feeds.Valid(Feed);
                 if(!Rules.ValidLife(ServiceLife))throw new ArgumentException("ServiceLife must be 0.1 to 4");
                 if(ForEngine!=null && ForEngine!="Steam" && ForEngine!="Diesel")throw new ArgumentException("ForEngine must be Steam, Diesel or left out");
                 if(Circuit!=null)

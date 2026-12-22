@@ -116,6 +116,7 @@ namespace BetterFuelsApi
         public TankSpec[] Tanks = Array.Empty<TankSpec>();
         public EngineSpec[] Engines=Array.Empty<EngineSpec>();
         public BurnerSpec[] Burners = Array.Empty<BurnerSpec>();
+        public FeedSpec[] Feeds = Array.Empty<FeedSpec>();
         public Stop[] Stops = Array.Empty<Stop>();
         internal static Pack Parse(string json)
         {
@@ -128,6 +129,7 @@ namespace BetterFuelsApi
             foreach (var e in pack.Engines) e.Check();
             foreach (var b in pack.Burners) b.Check();
             foreach (var t in pack.Tanks) t.Check();
+            foreach (var x in pack.Feeds) x.Check();
             foreach (var s in pack.Stops) if (s.Enabled) s.Check();
             return pack;
         }

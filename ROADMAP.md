@@ -20,7 +20,9 @@ Offline checks cover the API logic (83 checks, tests/results.txt). Everything th
 
 - [ ] Selector knob: hover, turning, label on the terminal screen, spring return, choice kept when the pit re-enters the same car
 - [ ] Shared terminal pricing: no snap-back to the base price, grade price shown and charged
-- [ ] Group cabinets: a new group (e.g. fuel oil) gets one cabinet per yard, placed beside the row without overlapping, and survives save and load
+- [ ] Group cabinets: a new group (e.g. fuel oil) gets one cabinet per yard, at the end of the row clear of the diesel pump, and survives save and load
+- [ ] Fuel feeds: a new liquid's cabinet has its own working pump and hose (grab, plug in, fill, unplug, return); a new solid's cabinet stands at the coal tower and fills through its spout; NO FILLER on a vehicle with no socket; FuelFeedSetup and Feed LeverOnly fill with the lever alone
+- [ ] Vehicle feeds: a CCL car with Feeds LeverOnly fills at the original diesel terminal without the hose, and other vehicles still need it; the hose and spout work normally again for the next vehicle
 - [ ] Stock page (BetterFuels): read-only, shows only the station's own grades, no clipping or overlap, scrolls, numbers rise as stock refills
 - [ ] DIESEL B7 (BetterFuels): label on every diesel terminal's standard position, before and after turning the knob and re-entering the pit
 - [ ] Knob changes the terminal label and price, with and without a vehicle in the pit; the status line shows the reason when it can't move

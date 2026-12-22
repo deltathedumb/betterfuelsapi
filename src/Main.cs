@@ -71,6 +71,12 @@ namespace BetterFuelsApi
         {
             if(!active.Contains("sharing")) Enable("sharing",typeof(SharedTerminal.Connect),typeof(SharedTerminal.Cost),typeof(SharedTerminal.Payment),typeof(SharedTerminal.Delivery),typeof(SharedTerminal.Incompatible));
         }
+        // Hose, spout or lever-only, by fuel and vehicle. Without its hooks, terminals just use the equipment they have.
+        internal static void Feeds()
+        {
+            try { Enable("feeds",typeof(BetterFuelsApi.Feeds.Connection),typeof(BetterFuelsApi.Feeds.Ready),typeof(BetterFuelsApi.Feeds.Status)); }
+            catch(Exception e){ WarnOnce("Fuel feeds unavailable: "+e.Message); }
+        }
         static bool ticking;
         static void StartUpdate()
         {
@@ -81,7 +87,7 @@ namespace BetterFuelsApi
         // Turn on what a fuel type needs. Safe to repeat after a change.
         internal static void ForFuel(FuelType f)
         {
-            if(f.Group!=null) Sharing();
+            if(f.Group!=null){ Sharing(); Feeds(); }
             if(f.Dedicated) Knobs();
             if(f.Dedicated && !Rules.Stock.ContainsKey(f.Group)) Cabinets();
             // Sounds are cosmetic. If their hooks cannot be installed, the fuel still registers and sells.

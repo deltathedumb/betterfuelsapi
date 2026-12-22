@@ -24,7 +24,7 @@ namespace BetterFuelsApi
         readonly Stop s;
         internal readonly FuelType initial;
         internal FuelType fuel;
-        string SelectedId => fuel?.Id??s.Fuel;
+        internal string SelectedId => fuel?.Id??s.Fuel;
         readonly LocoParameterData view=new LocoParameterData(0,0);
         readonly LocoResourceModule m;
         string blocked;

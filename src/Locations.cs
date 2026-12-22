@@ -140,6 +140,7 @@ namespace BetterFuelsApi
         {
             if(!source || !source.pitstop || !source.locoResourceModules || source.GetComponentInParent<CreatedStop>()
                 || Templates.Any(x=>x.Source==source))return;
+            foreach(var m in source.locoResourceModules.resourceModules)if(m)Feeds.Reset(m);
             var t=new Template{Source=source};
             if(!Api.Stops.Values.Any(t.Matches))return;
             t.Root=FindRoot(source);

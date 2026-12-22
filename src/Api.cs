@@ -125,11 +125,15 @@ namespace BetterFuelsApi
             var engineIds=new HashSet<string>(Engines.Keys);
             foreach (var e in p.Engines) foreach(var l in e.Liveries)
                 if(!engineIds.Add(l)) throw new ArgumentException("Duplicate engine spec "+l);
+            var feedIds=new HashSet<string>();
+            foreach (var x in p.Feeds) foreach(var l in x.Liveries.Distinct())
+                if(!feedIds.Add(l+"\n"+x.Key) || HasFeed(l,x.Key)) throw new ArgumentException("Duplicate feed "+l+" / "+x.Key);
             foreach(var e in p.Engines) RegisterEngine(e);
             foreach(var b in p.Burners) RegisterBurner(b);
             foreach(var g in p.Groups) RegisterFuelGroup(g);
             foreach(var f in p.Fuels) { f.Folder=folder; RegisterFuel(f); }
             foreach(var t in p.Tanks) RegisterTank(t);
+            foreach(var x in p.Feeds) RegisterFeed(x);
             foreach(var s in p.Stops) RegisterStop(s,folder);
         }
         public static bool HasLicense(string key)

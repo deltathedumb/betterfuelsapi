@@ -11,7 +11,7 @@ namespace BetterFuelsApi
 {
     // Custom Car Loader integration. A CCL car mod is usually only an asset bundle, so it cannot call
     // the API. Instead it ships BetterFuels.json next to its ccl_bundle, and this loads it once CCL has
-    // loaded the cars. Tanks, engines and burners without Liveries apply to every livery in that mod,
+    // loaded the cars. Tanks, engines, burners and feeds without Liveries apply to every livery in that mod,
     // and a car id in Liveries stands for all of that car's liveries. CCL is never referenced directly,
     // so nothing here runs without it.
     internal static class CustomCars
@@ -84,7 +84,7 @@ namespace BetterFuelsApi
         {
             var root=JObject.Parse(json);
             var all=cars.SelectMany(c=>c.Liveries).Distinct().ToArray();
-            foreach(var section in new[]{"Tanks","Engines","Burners"})
+            foreach(var section in new[]{"Tanks","Engines","Burners","Feeds"})
             {
                 if(!(root[section] is JArray items)) continue;
                 foreach(var item in items.OfType<JObject>())

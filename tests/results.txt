@@ -90,6 +90,18 @@ PASS standard top-up dilutes the grade
 PASS a smaller different grade keeps the larger share
 PASS a larger different grade takes over
 PASS oil deliveries do not count as engine fuel
+PASS a new liquid needs a hose
+PASS a new solid needs a spout
+PASS native terminals and their grades keep their own equipment
+PASS group setting used
+PASS fuel setting beats its group, bad value rolled back
+PASS FuelFeedSetup override used
+PASS a failing override falls back to the terminal
+PASS CCL pack overrides a group for its own cars only
+PASS CCL pack overrides native terminals and their grades
+PASS a car's rule for one fuel beats its rule for the group, and can be code
+PASS duplicate feed rejected whole
+PASS bad feeds rejected
 PASS CCL pack without liveries covers every livery in the mod
 PASS CCL pack keeps livery ids it names
 PASS CCL car id expands to its liveries
@@ -110,4 +122,4 @@ PASS parsed Diesel-Grades.json
 PASS parsed S040-Oil.json
 PASS parsed Stock-Stops.json
 PASS parsed BetterFuels.json
-112 checks passed.
+124 checks passed.

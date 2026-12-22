@@ -9,6 +9,9 @@
   "Tanks": [
     {"Fuel":"example.ccl.fueloil", "Capacity":4000, "Initial":500}
   ],
+  "Feeds": [
+    {"Fuel":"example.ccl.fueloil", "Feed":"LeverOnly", "Liveries":["ExampleOilTender"]}
+  ],
   "Burners": [
     {
       "Liveries":["ExampleOilTender"], "Priority":["example.ccl.fueloil"],
