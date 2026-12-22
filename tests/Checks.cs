@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using BetterFuelsApi;
 using HarmonyLib;
+using LocoSim.Implementations;
 using Newtonsoft.Json.Linq;
 using System.Reflection;
 
@@ -82,9 +83,106 @@ class Checks
         Check(Invalid(()=>diesel.ReferenceMJ=-1) && diesel.ReferenceMJ==36,"group settings validated");
         Check(ultra.EngineSoundPorts.SequenceEqual(new[]{"de.RPM_NORMALIZED","de.FUEL_CONSUMPTION_NORMALIZED"})
             && Api.GetGroup("dv.coal").EngineSoundPorts.Contains("firebox.COMBUSTION_RATE_NORMALIZED"),"engine sound ports from the game");
+        var ux=ultra.EngineEffects();
+        Check(Near(ux.Power,1.1) && Near(ux.Consumption,1.1/1.2) && Near(ux.Wear,.8) && Near(ux.Heat,.9) && Near(ux.Emissions,.8) && Near(ux.Starting,1),
+            "automatic engine effects from energy");
+        var weak=Grade("check.weak",32.4f); weak.Group="dv.diesel"; Api.RegisterFuel(weak);
+        var wx=weak.EngineEffects();
+        Check(Near(wx.Power,.95) && Near(wx.Consumption,.95/.9) && Near(wx.Wear,1.1) && Near(wx.Emissions,1.1),"weaker fuel costs power, fuel and wear");
+        var late=Grade("check.late",36); late.Group="dv.diesel"; late.IgnitionC=500; Api.RegisterFuel(late);
+        Check(Near(late.EngineEffects().Starting,.5) && shared.EngineEffects().IsStandard,"ignition temperature sets starting");
+        var lump=Grade("check.lump",32); lump.Group="dv.coal"; lump.IgnitionC=420; Api.RegisterFuel(lump);
+        Check(lump.EngineEffects().IsStandard,"standard coal has standard effects");
+        ultra.Change(f=>f.Effects=new EngineEffect{Wear=.5f});
+        Check(Near(ultra.EngineEffects().Wear,.5) && Near(ultra.EngineEffects().Power,1.1),"explicit effects override only what they set");
+        Check(Invalid(()=>ultra.Change(f=>f.Effects=new EngineEffect{Wear=9})) && Near(ultra.EngineEffects().Wear,.5),"explicit effects validated");
+        Api.SetAutomaticEngineEffects(false);
+        Check(Near(ultra.EngineEffects().Power,1) && Near(ultra.EngineEffects().Wear,.5),"automatic engine effects can be turned off");
+        Api.SetAutomaticEngineEffects(true);
+        ultra.Change(f=>f.Effects=null);
+        var parsed=Pack.Parse(@"{""Fuels"":[{""Id"":""check.json.fx"",""Name"":""FX"",""Group"":""dv.diesel"",""Price"":1,""MJPerUnit"":36,""Effects"":{""Wear"":0.7}}]}");
+        Check(Near(parsed.Fuels[0].Effects.Wear.Value,.7),"effects read from JSON");
         Api.GetGroup("dv.oil").Drainable=false;
         Check(!Draining.CanDrain(DV.ThingTypes.ResourceType.Oil) && Draining.CanDrain(DV.ThingTypes.ResourceType.Fuel) && !Draining.CanDrain(DV.ThingTypes.ResourceType.Water),"groups control draining");
         Api.GetGroup("dv.oil").Drainable=true;
+    }
+    static T Blank<T>()=>(T)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(T));
+    static void Set(object o,string field,object v)=>AccessTools.Field(o.GetType(),field).SetValue(o,v);
+    static object Get(object o,string field)=>AccessTools.Field(o.GetType(),field).GetValue(o);
+    static LocoSim.Implementations.Port Out(string name)=>new LocoSim.Implementations.Port("check",
+        new LocoSim.Definitions.PortDefinition(LocoSim.Definitions.PortType.READONLY_OUT,LocoSim.Definitions.PortValueType.GENERIC,name));
+    static LocoSim.Implementations.PortReference In(float value)
+    { var r=Blank<LocoSim.Implementations.PortReference>(); Set(r,"defaultValue",value); return r; }
+    // Runs the effect hooks against the game's own engine classes. Needs .NET Framework, where Harmony can
+    // patch these methods, and the Unity null-check stub.
+    static void Effects030()
+    {
+        var h=new Harmony("local.betterfuelsapi.effects");
+        float clock=0; FuelEffects.Clock=()=>clock+=2;
+        h.Patch(AccessTools.Method(typeof(UnityEngine.Object),"IsNativeObjectAlive"),prefix:new HarmonyMethod(typeof(DeliveryCheck),"Alive"));
+        var tuned=Grade("check.tuned",36); tuned.Group="dv.diesel";
+        tuned.Effects=new EngineEffect{Power=1,Consumption=.8f,Wear=.5f,Heat=1.2f,Starting=2,Emissions=.5f};
+        Api.RegisterFuel(tuned);
+        var loco=Blank<TrainCar>();
+        EngineSounds.Delivered(loco,"dv.diesel","check.tuned",0,100);
+        var e=Api.GetEngineEffects(loco);
+        Check(Near(e.Consumption,.8) && Near(e.Wear,.5) && Near(e.Starting,2),"car effects from the grade in its tank");
+        EngineSounds.Delivered(loco,"dv.diesel",null,100,100);
+        Check(Near(Api.GetEngineEffects(loco).Wear,.75),"standard top-up halves the effects");
+        EngineSounds.Delivered(loco,"dv.diesel","check.tuned",200,800);
+        var d=Api.GetEngineEffects(loco);
+        Check(Near(d.Wear,1+(.5-1)*.9),"larger refill of the grade raises its share");
+
+        var engine=Blank<DieselEngineDirect>();
+        Set(engine,"fuelInjection",2f); Set(engine,"engineRpmMin",300f); Set(engine,"engineOn",false);
+        Set(engine,"fuelEnvDamage",Out("env")); Set(engine,"generatedEngineDamageReadOut",Out("dmg")); Set(engine,"heatOut",Out("heat"));
+        engine.fuelEnvDamage.Value=4;
+        FuelEffects.Own(engine,loco);
+        var args=new object[]{engine,null};
+        AccessTools.Method(typeof(FuelEffects.Diesel),"Prefix").Invoke(null,args);
+        Check(args[1]!=null && Near((float)Get(engine,"fuelInjection"),2*d.Consumption) && Near((float)Get(engine,"engineRpmMin"),300/d.Starting),
+            "diesel fuel use and starting set for the tick");
+        engine.fuelEnvDamage.Value=10; engine.generatedEngineDamageReadOut.Value=2; engine.heatOut.Value=100;
+        AccessTools.Method(typeof(FuelEffects.Diesel),"Postfix").Invoke(null,args);
+        Check(Near(engine.generatedEngineDamageReadOut.Value,2*d.Wear) && Near(engine.heatOut.Value,100*d.Heat) && Near(engine.fuelEnvDamage.Value,4+6*d.Emissions),
+            "diesel wear, heat and emissions scaled");
+        AccessTools.Method(typeof(FuelEffects.Diesel),"Finalizer").Invoke(null,args);
+        Check(Near((float)Get(engine,"fuelInjection"),2) && Near((float)Get(engine,"engineRpmMin"),300),"diesel fields restored after the tick");
+        Set(engine,"engineOn",true);
+        args=new object[]{engine,null};
+        AccessTools.Method(typeof(FuelEffects.Diesel),"Prefix").Invoke(null,args);
+        Check(Near((float)Get(engine,"engineRpmMin"),300),"running engine keeps its starting speed");
+        AccessTools.Method(typeof(FuelEffects.Diesel),"Finalizer").Invoke(null,args);
+
+        // A real firebox combustion step, with and without a grade.
+        h.CreateClassProcessor(typeof(FuelEffects.Fire)).Patch();
+        var dense=Grade("check.dense",38.4f); dense.Group="dv.coal"; Api.RegisterFuel(dense);
+        var steam=Blank<TrainCar>(); Set(steam,"couplers",new Coupler[2]);
+        Firebox Box()
+        {
+            var fire=Blank<Firebox>();
+            foreach(var name in new[]{"intakeWaterContent","boilerPressure","forwardSpeed"}) Set(fire,name,In(0));
+            Set(fire,"airFlow",In(50));
+            foreach(var name in new[]{"heatReadOut","fireOnReadOut","oxygenAvailabilityReadOut","coalEnvDamage","temperatureReadOut","smokeDensityReadOut"})
+                Set(fire,name,Out(name));
+            fire.SetGameParams(new SimGameParams(true,true,true,1,1));
+            Set(fire,"burnTime",20f); Set(fire,"maxCombustionRate",5f); Set(fire,"combustionRateSmoothTime",.1f);
+            Set(fire,"startupMaxPressure",.5f); Set(fire,"efficiencyAtMaxCombustion",1f); Set(fire,"coalMass",40f);
+            fire.fireOnReadOut.Value=1;
+            FuelEffects.Own(fire,steam);
+            AccessTools.Method(typeof(Firebox),"SimulateCombustion").Invoke(fire,new object[]{1f});
+            return fire;
+        }
+        var stock=Box();
+        EngineSounds.Delivered(steam,"dv.coal","check.dense",0,100);
+        FuelEffects.Refresh(steam);
+        var graded=Box();
+        var c=Api.GetEngineEffects(steam);
+        Check(stock.heatReadOut.Value>0 && Near(graded.heatReadOut.Value/stock.heatReadOut.Value,c.EnergyPerUnit) && Near(c.EnergyPerUnit,1.2),
+            "firebox heat per kg follows coal energy");
+        Check(Near(graded.coalEnvDamage.Value/stock.coalEnvDamage.Value,c.Emissions) && Near(c.Emissions,.8)
+            && Near(graded.smokeDensityReadOut.Value,Math.Min(1,stock.smokeDensityReadOut.Value*c.Emissions)),"firebox pollution and smoke follow emissions");
+        h.UnpatchAll(h.Id);
     }
     static readonly List<(string Car,List<string> Liveries)> ExampleCars=new List<(string,List<string>)>{
         ("ExampleOilLoco",new List<string>{"ExampleOilLoco","ExampleOilLocoGreen"}),
@@ -234,6 +332,7 @@ class Checks
             stub.UnpatchAll(stub.Id);
         }
         CustomCars030();
+        if(args.Contains("--sim")) Effects030();
         if(args.Contains("--parse-only"))
         {
             // Parse and validate every pack without installing game hooks.

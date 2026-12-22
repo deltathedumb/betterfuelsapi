@@ -70,6 +70,14 @@ PASS ungrouped fuel has no automatic engine sound
 PASS built-in group settings are changeable
 PASS group settings validated
 PASS engine sound ports from the game
+PASS automatic engine effects from energy
+PASS weaker fuel costs power, fuel and wear
+PASS ignition temperature sets starting
+PASS standard coal has standard effects
+PASS explicit effects override only what they set
+PASS explicit effects validated
+PASS automatic engine effects can be turned off
+PASS effects read from JSON
 PASS groups control draining
 PASS delivery into an empty tank
 PASS standard top-up dilutes the grade
@@ -81,10 +89,19 @@ PASS CCL pack keeps livery ids it names
 PASS CCL car id expands to its liveries
 PASS CCL car list read from the mod's settings
 PASS CCL pack must be one JSON object
+PASS car effects from the grade in its tank
+PASS standard top-up halves the effects
+PASS larger refill of the grade raises its share
+PASS diesel fuel use and starting set for the tick
+PASS diesel wear, heat and emissions scaled
+PASS diesel fields restored after the tick
+PASS running engine keeps its starting speed
+PASS firebox heat per kg follows coal energy
+PASS firebox pollution and smoke follow emissions
 PASS parsed Coal-Profile.json
 PASS parsed Custom-Spout.json
 PASS parsed Diesel-Grades.json
 PASS parsed S040-Oil.json
 PASS parsed Stock-Stops.json
 PASS parsed BetterFuels.json
-89 checks passed.
+106 checks passed.

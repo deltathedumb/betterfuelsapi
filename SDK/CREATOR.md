@@ -193,6 +193,41 @@ Override per fuel:
 - Ports replaces the list of engine ports for this fuel. Give full port IDs, or end an entry with a dot ("de.") to take every port of that component. A fuel for a custom engine can list its own ports.
 - Api.SetAutomaticEngineSounds(false) turns the automatic values off for all fuels. Explicit values still apply. Api.GetEngineSoundEffect(fuel) returns the multipliers at full strength.
 
+### Engine effects (0.3.0)
+
+Combustible fuels change how the game's own engines run. Every native diesel (DE2, DE6, DH4, DM1U, DM3) and every firebox (S060, S282) is covered, along with Custom Car Loader cars built on the same engine types. The effect follows the grade in the tank and its share of the contents, like engine sound, so topping up with standard fuel fades it.
+
+| Effect | Diesel | Steam |
+| --- | --- | --- |
+| Power | Scales the engine's power curve | Folded into heat per kg |
+| Consumption | Scales fuel injection, so fuel use at the same throttle | Folded into heat per kg (heat × Power ÷ Consumption) |
+| Wear | Scales the engine damage the game generates (running wear, overheating, lack of oil, overrevving) | Not used |
+| Heat | Scales the engine's heat output | Not used |
+| Starting | Divides the cranking speed at which the engine catches. Above 1 starts sooner | Not used |
+| Emissions | Scales the environmental charge for fuel burned | Scales the environmental charge and chimney smoke |
+
+The automatic values come from the group, with quality q from Quality() and k = q − 1 limited to ±0.5:
+
+- Power = 1 + PowerPerQuality·k (default 0.5)
+- Consumption = Power ÷ (MJPerUnit × Efficiency ÷ ReferenceMJ), so useful energy per unit sets how much is burned for that power
+- Wear = 1 − WearPerQuality·k (default 1)
+- Heat = 1 − HeatPerQuality·k (default 0.5)
+- Emissions = 1 − EmissionsPerQuality·k (default 1)
+- Starting = ReferenceIgnitionC ÷ IgnitionC (diesel 250 °C; coal 0, which turns it off)
+
+A diesel grade of 43.2 MJ/L therefore gives 110% power, 92% fuel use, 80% wear, 90% heat and 80% emissions. Change the group settings, or override `FuelGroup.EngineEffects(fuel)`, to change every type in a group.
+
+A type can replace any value with `Effects`. Leave a value out to keep the automatic one:
+
+```json
+{"Id":"pd.cleanDiesel","Group":"dv.diesel","Name":"CLEAN","Price":1.3,"MJPerUnit":36,"Effects":{"Wear":0.85,"Emissions":0.4}}
+```
+
+- Ranges: Power 0.25 to 3, Consumption 0.25 to 4, Wear 0 to 5, Heat 0.25 to 3, Starting 0.25 to 4, Emissions 0 to 5.
+- Api.GetEngineEffects(fuel) returns a type's values at full strength. Api.GetEngineEffects(car) returns what acts on a vehicle now. Api.SetAutomaticEngineEffects(false) turns the automatic values off for all fuels; explicit values still apply.
+- Engines registered with an EngineSpec take power and fuel use from their own tanks as before. Wear, heat, starting and emissions still apply to them.
+- Changes last one simulation tick and the engine's stock values are restored after it, so saves and other mods see the original settings.
+
 ### Service fluids in 0.2.2
 
 Use the existing oil module with `Group="dv.oil"`, `Kind="inert"`, `Unit="L"` and zero energy. Leave Circuit null to use the native engine oil supply. A dedicated circuit redirects the native module's level, capacity and paid delivery. The vehicle must have a reservoir for that circuit. ServiceLife defaults to one and accepts 0.1 through 4. Life is a consumption multiplier denominator independent of energy and ignition. The host mod decides how to apply it.

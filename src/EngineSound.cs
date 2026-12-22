@@ -94,6 +94,7 @@ namespace BetterFuelsApi
             else s.Part=old;
             if(map.TryGetValue(group,out s) && s.Part<.02f)map.Remove(group);
             Dirty=true;
+            FuelEffects.Refresh(car);
         }
         static Share Read(TrainCar car,string group)=>
             car && Native.TryGetValue(car,out var map) && map.TryGetValue(group,out var s)?s:null;
@@ -109,7 +110,7 @@ namespace BetterFuelsApi
             Share top=null;
             if(car && Native.TryGetValue(car,out var map))
                 foreach(var s in map.Values) if(top==null || s.Part>top.Part)top=s;
-            if(top==null)
+            if(top==null && car)
                 foreach(var c in new[]{car.frontCoupler,car.rearCoupler})
                 {
                     var other=c?c.coupledTo?.train:null;

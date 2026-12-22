@@ -7,7 +7,7 @@ This is the plan for upcoming changes, not a promise. Items move between release
 | Version | Contents | Status |
 |---|---|---|
 | 0.2.1 | Current public release (branch `main`) | Released |
-| 0.3.0 | Fuel groups and types, shared terminals, group cabinets, stock, fuel and engine sounds, Custom Car Loader support | Built, offline checks pass, in-game testing next |
+| 0.3.0 | Fuel groups and types, shared terminals, group cabinets, stock, fuel and engine sounds, engine effects, Custom Car Loader support | Built, offline checks pass, in-game testing next |
 | 0.3.x | Bug fixes found after the 0.3.0 release, nothing new | As needed |
 | Future | Planned features with no version yet, see Future | Planned |
 | Addon | Official addon: hoses, hooks, pumps, jerrycans, restock contracts | Planned |
@@ -25,6 +25,8 @@ Offline checks cover the API logic (83 checks, tests/results.txt). Everything th
 - [ ] Fill and drain sounds: custom clips load, native flow sound is silenced while they play
 - [ ] Radio FUEL DRAIN: blowdown sound plays and stops with the drain
 - [ ] Engine sound: pitch and volume follow the grade on DE2, DE6, DH4, DM3 and S060/S282, the automatic change can be turned off, and an explicit `EngineSound` overrides it
+- [ ] Engine effects: D-ULTRA gives more power and less fuel use, wear and heat on a DE2/DE6/DH4/DM3 than B50; the engine starts and the effect fades after a standard top-up; EngineEffects false in ValleyFuelGrades restores stock behaviour
+- [ ] Steam effects: smokeless coal gives more boiler heat per shovel and thinner smoke on S060/S282, lignite the reverse
 - [ ] Premium grades (D-ULTRA, SMOKELESS, SYNTHETIC ULTRA, HVLP 46 ULTRA) appear at the planned urban and suburban yards
 - [ ] Custom Car Loader: a CCL car mod with SDK/Examples/CCL/BetterFuels.json gets its tank and burner, a broken file logs an error under the car mod's id, and nothing is scanned without CCL installed
 - [ ] CCL cars on native engines (e.g. DE6-981, BR86) take yard grades and engine sound with no BetterFuels.json
@@ -45,27 +47,11 @@ Tanks today hold one fuel type. Mixed fills are tracked in two separate places: 
 
 - A tank holds a mixture: amounts per fuel type within one group. Refilling with a different grade blends, draining removes each part in proportion.
 - Mixture properties are worked out from the parts: energy, efficiency, burn rate, ignition and sustain temperatures, power ratio, oil life. The default is weighted by amount. `FuelGroup.Mix(parts)` can be overridden for groups that mix differently, and `FuelType.MixesWith(other)` can forbid a mix.
-- The burner, engine power, engine sound and quality effects all read the mixture, so a half-filled premium tank behaves halfway between the two grades.
+- The burner, engine power, engine sound and engine effects all read the mixture, so a half-filled premium tank behaves halfway between the two grades.
 - API: `Api.GetMixture(car, group)` returns the parts and the blended properties, and `Api.MixtureChanged` fires when a fill or drain changes a mixture.
 - Saves: the mixture is stored per tank. ValleyFuelGrades' `Blend` ratio and the 0.3.0 `engineFuel` share are read once and converted, then no longer written.
 - ValleyFuelGrades drops its own `Blend` class and uses the API.
 - Terminal screen: show the current mixture before buying, e.g. "TANK 60% D-ULTRA".
-
-### Fuel quality affects the engine
-
-This should have been there from the start. Today the effects are scattered: engines registered with `EngineSpec` get power scaled by energy, steam fireboxes get heat from the fuel, ValleyFuelGrades scales consumption by energy, and its hydraulic oil has a service life. Native locomotives with a native-group grade get only consumption and sound. This gives every combustible fuel one set of effects that works on native and registered engines alike.
-
-The model follows engine sound: automatic by default, worked out from the fuel's properties relative to its group, with explicit per-fuel overrides.
-
-- Power: maximum output scales with energy and power ratio, capped by the engine's `MaxPowerRatio`.
-- Consumption: units burned per unit of work scale inversely with useful energy. This moves from ValleyFuelGrades into the API.
-- Wear: a `WearRate` multiplier on engine damage while running. Poor fuel wears faster, premium fuel slower.
-- Heat: engine temperature rise scales with the fuel, so poor fuel can overheat a hard-working engine.
-- Starting: ignition and sustain temperatures affect cold starts on diesels and lighting a steam fire.
-- Smoke: exhaust particle density and colour can follow the fuel (smokeless coal, dirty diesel), as an optional cosmetic hook like engine sound.
-- Wrong fuel: putting a fuel from the wrong group in a tank, or water contamination, damages the engine until the tank is drained. Each group decides what counts as wrong through `FuelGroup.Contaminates(fuel)`.
-- API: `FuelGroup.EngineEffect(fuel)` (automatic formula, overridable per group), `FuelType.EngineEffect` (explicit overrides, any field left null stays automatic), `Api.SetAutomaticEngineEffects(bool)`, `Api.GetEngineEffect(car)`.
-- ValleyFuelGrades: grades describe their effects in Grades.json, and the README table lists power, consumption and wear per grade.
 
 ### Tank car refuelling
 
@@ -125,7 +111,7 @@ The API side of the official addon's restock contracts and tools (see Official a
 
 - Fuel in a tank or station stock slowly loses quality over in-game time, so stock rotation and fresh fuel matter.
 - The rate is a group setting with per-fuel overrides. Some groups (sand, water) do not age.
-- Feeds into the fuel quality effects: old fuel gives less power and more wear.
+- Feeds into the engine effects: old fuel gives less power and more wear.
 
 ### Tank leaks
 

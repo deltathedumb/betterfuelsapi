@@ -122,6 +122,7 @@ namespace BetterFuelsApi
             }
         }
 
+        internal static bool Handles(SimComponent part)=>part is Firebox box?Coals.TryGetValue(box,out _):Diesels.TryGetValue(part,out _);
         internal static float EquivalentUnits(FuelType f,EngineSpec spec) =>
             f.Combustible ? f.MJPerUnit*f.Efficiency/(spec.ReferenceMJ*Math.Min(f.PowerRatio,spec.MaxPowerRatio)) : 0;
         sealed class Drive

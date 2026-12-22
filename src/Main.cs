@@ -78,17 +78,31 @@ namespace BetterFuelsApi
             // Sounds are cosmetic. If their hooks cannot be installed, the fuel still registers and sells.
             try { if(f.Sounds!=null || f.EngineSound?.Loop!=null){ Sounds(); FuelAudio.Prefetch(f); } }
             catch(Exception e){ WarnOnce("Fuel sounds unavailable: "+e.Message); }
+            try { if(f.Combustible) EngineEffects(); }
+            catch(Exception e){ WarnOnce("Engine effects unavailable: "+e.Message); }
             try { if(f.Combustible) EngineSounds(); }
             catch(Exception e){ WarnOnce("Engine sound unavailable: "+e.Message); }
+        }
+        // Which grade fills each native tank, saved with the car. Engine sound and effects both read it.
+        internal static void Shares()
+        {
+            if(active.Contains("shares"))return;
+            Enable("shares",typeof(BetterFuelsApi.EngineSounds.SaveShares),typeof(BetterFuelsApi.EngineSounds.LoadShares));
+            BetterFuelsApi.EngineSounds.Active=true;
+        }
+        // Power, fuel use, wear, heat, starting and emissions follow the fuel. Enabled with the first combustible fuel.
+        internal static void EngineEffects()
+        {
+            Shares();
+            if(!active.Contains("effects"))Enable("effects",typeof(FuelEffects.Bind),typeof(FuelEffects.Diesel),typeof(FuelEffects.Fire));
         }
         // Engine sound follows the fuel in the tank. Enabled with the first combustible fuel.
         internal static void EngineSounds()
         {
+            Shares();
             if(active.Contains("enginesound"))return;
             Enable("enginesound",typeof(BetterFuelsApi.EngineSounds.Attach),typeof(BetterFuelsApi.EngineSounds.Detach),
-                typeof(BetterFuelsApi.EngineSounds.VolumeHook),typeof(BetterFuelsApi.EngineSounds.LayerLevel),
-                typeof(BetterFuelsApi.EngineSounds.SaveShares),typeof(BetterFuelsApi.EngineSounds.LoadShares));
-            BetterFuelsApi.EngineSounds.Active=true;
+                typeof(BetterFuelsApi.EngineSounds.VolumeHook),typeof(BetterFuelsApi.EngineSounds.LayerLevel));
             StartUpdate();
         }
         // Custom fill and drain sounds, only once a fuel defines them or a mod registers a clip.

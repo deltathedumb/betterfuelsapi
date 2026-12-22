@@ -35,6 +35,7 @@ namespace BetterFuelsApi
         // ---- Settings. Each setter validates its value. ----
         string displayName, defaultUnit;
         float referenceMJ, pitchPerQuality=.4f, volumePerQuality=.8f;
+        float powerPerQuality=.5f, wearPerQuality=1, heatPerQuality=.5f, emissionsPerQuality=1, referenceIgnitionC=250;
         ResourceType cabinet;
         string[] ports=EngineSounds.DefaultPorts;
         bool drainable=true;
@@ -52,6 +53,16 @@ namespace BetterFuelsApi
         // Automatic engine sound per unit of quality difference: pitch × (1 + PitchPerQuality·(q−1)), volume × (1 − VolumePerQuality·(q−1)).
         public float PitchPerQuality { get=>pitchPerQuality; set{ if(!(value>=-2 && value<=2))throw new ArgumentException("PitchPerQuality"); pitchPerQuality=value; Touched(); } }
         public float VolumePerQuality { get=>volumePerQuality; set{ if(!(value>=-2 && value<=2))throw new ArgumentException("VolumePerQuality"); volumePerQuality=value; Touched(); } }
+        // Automatic engine effects per unit of quality difference k = q−1 (limited to ±0.5):
+        // power × (1 + PowerPerQuality·k), wear × (1 − WearPerQuality·k), heat × (1 − HeatPerQuality·k),
+        // emissions × (1 − EmissionsPerQuality·k). Fuel use is power divided by the energy ratio.
+        public float PowerPerQuality { get=>powerPerQuality; set=>powerPerQuality=PerQuality(value,"PowerPerQuality"); }
+        public float WearPerQuality { get=>wearPerQuality; set=>wearPerQuality=PerQuality(value,"WearPerQuality"); }
+        public float HeatPerQuality { get=>heatPerQuality; set=>heatPerQuality=PerQuality(value,"HeatPerQuality"); }
+        public float EmissionsPerQuality { get=>emissionsPerQuality; set=>emissionsPerQuality=PerQuality(value,"EmissionsPerQuality"); }
+        // Ignition temperature of the standard fuel. Starting is ReferenceIgnitionC ÷ the type's IgnitionC. 0 turns it off.
+        public float ReferenceIgnitionC { get=>referenceIgnitionC; set{ if(!Rules.NonNegative(value))throw new ArgumentException("ReferenceIgnitionC"); referenceIgnitionC=value; } }
+        static float PerQuality(float v,string name)=>v>=-2 && v<=2?v:throw new ArgumentException(name);
         // False keeps this group out of terminal drain orders and the FUEL DRAIN radio mode.
         public bool Drainable { get=>drainable; set=>drainable=value; }
 
@@ -69,6 +80,17 @@ namespace BetterFuelsApi
             if(!EngineSounds.Automatic || Kind!="combustible")return (1,1);
             float k=Math.Max(-.4f,Math.Min(.4f,Quality(f)-1));
             return (Math.Max(.5f,1+PitchPerQuality*k),Math.Max(0,1-VolumePerQuality*k));
+        }
+        // Automatic engine effects at full strength, before a type's explicit Effects values.
+        public virtual EngineEffects EngineEffects(FuelType f)
+        {
+            if(!FuelEffects.Automatic || Kind!="combustible")return BetterFuelsApi.EngineEffects.Standard;
+            float k=Math.Max(-.5f,Math.Min(.5f,Quality(f)-1));
+            float energy=ReferenceMJ>0?Math.Max(.25f,Math.Min(4,f.MJPerUnit*f.Efficiency/ReferenceMJ)):1;
+            float power=Math.Max(.25f,Math.Min(3,1+PowerPerQuality*k));
+            float starting=ReferenceIgnitionC>0 && f.IgnitionC>0?Math.Max(.25f,Math.Min(4,ReferenceIgnitionC/f.IgnitionC)):1;
+            return new EngineEffects(power,Math.Max(.25f,Math.Min(4,power/energy)),Math.Max(0,1-WearPerQuality*k),
+                Math.Max(.25f,1-HeatPerQuality*k),starting,Math.Max(0,1-EmissionsPerQuality*k));
         }
         // Terminal label for a selected type.
         public virtual string Label(FuelType f)=>f.Name;
@@ -104,6 +126,7 @@ namespace BetterFuelsApi
             public LicenseRule Licenses = new LicenseRule();
             public FuelSounds Sounds;
             public EngineSound EngineSound;
+            public EngineEffect Effects;
             // Cabinet template for a new group: Fuel, Oil, Coal, Water, Sand or ElectricCharge. Overrides the group's.
             public string Cabinet;
             [JsonIgnore] internal string Folder;
@@ -124,6 +147,9 @@ namespace BetterFuelsApi
                 if(EngineSound?.Volume is float volume)v=volume;
                 return (p,v);
             }
+            // Engine effects at full strength: the group's automatic values, then this type's explicit Effects.
+            public virtual EngineEffects EngineEffects()=>
+                (GroupInfo?.EngineEffects(this) ?? BetterFuelsApi.EngineEffects.Standard).With(Effects);
             public virtual string Label()=>GroupInfo?.Label(this) ?? Name;
             [JsonIgnore] public string[] EngineSoundPorts => EngineSound?.Ports ?? GroupInfo?.EngineSoundPorts ?? EngineSounds.DefaultPorts;
 
@@ -149,6 +175,7 @@ namespace BetterFuelsApi
                 Rules.Id(Id);
                 Sounds?.Check();
                 EngineSound?.Check();
+                Effects?.Check();
                 FuelGroup g=null;
                 if (Group!=null)
                 {
@@ -199,7 +226,7 @@ namespace BetterFuelsApi
     public sealed class CoalGroup : FuelGroup
     {
         internal CoalGroup():base("dv.coal","combustible",ResourceType.Coal)
-        { DisplayName="Coal"; DefaultUnit="kg"; ReferenceMJ=32; CabinetTemplate=ResourceType.Coal;
+        { DisplayName="Coal"; DefaultUnit="kg"; ReferenceMJ=32; CabinetTemplate=ResourceType.Coal; ReferenceIgnitionC=0;
           EngineSoundPorts=new[]{"firebox.COMBUSTION_RATE_NORMALIZED","exhaust.AIR_FLOW"}; }
     }
     public sealed class OilGroup : FuelGroup
