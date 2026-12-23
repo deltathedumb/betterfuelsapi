@@ -35,6 +35,8 @@ Installing BetterFuelsApi by itself leaves the game unchanged. It adds no fuels,
 **How to Install**
 
 - Install [**Unity Mod Manager**](https://www.nexusmods.com/site/mods/21) for Derail Valley.
+
+- Install Service Terminal API 0.1.0 or later. BetterFuelsApi does not load without it from version 0.3.0 on.
 - Drag the BetterFuelsApi UMM archive into the Mods tab.
 - Install the mod that requires BetterFuelsApi and follow that mod's instructions.
 

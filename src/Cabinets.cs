@@ -55,20 +55,11 @@ namespace BetterFuelsApi
         }
     }
 
-    // 0.3.0: grades assigned to a yard share the original terminal and hose. A selector knob,
-    // cloned from the service point's own car selector, sits directly to the right of each terminal's
-    // lever pivot block and steps through the standard resource and the grades offered at that yard.
+    // 0.3.0: grades assigned to a yard share the original terminal and hose. A selector knob beside the terminal's
+    // lever, made by Service Terminal API, steps through the standard resource and the grades offered at that yard.
     internal static class Knobs
     {
-        sealed class Knob
-        {
-            internal SharedTerminal Terminal;
-            internal GameObject Root;
-            internal SteppedJoint Joint;
-            internal AudioClip Error;
-        }
-        static readonly ConditionalWeakTable<LocoResourceModule,Knob> Installed=new ConditionalWeakTable<LocoResourceModule,Knob>();
-        static readonly ConditionalWeakTable<LocoResourceModule,object> Failed=new ConditionalWeakTable<LocoResourceModule,object>();
+        static readonly ConditionalWeakTable<LocoResourceModule,object> Done=new ConditionalWeakTable<LocoResourceModule,object>();
 
         // Yard grades a terminal of this group offers at this yard, in knob order after the standard resource.
         internal static IEnumerable<FuelType> Plan(string group,string yard) =>
@@ -80,150 +71,22 @@ namespace BetterFuelsApi
             {
                 var m=t.Module;
                 if(!m.isActiveAndEnabled || !t.Station || !t.Station.pitstop)continue;
-                if(Installed.TryGetValue(m,out var knob))
+                // Done once per terminal. One that already has a knob got it from its own mod, with choices of its own.
+                if(Done.TryGetValue(m,out _) || ServiceTerminalApi.Api.GetKnob(m)!=null || !t.Choices.Skip(1).Any(id=>Api.GetFuel(id)?.Dedicated==true))continue;
+                Done.Add(m,null);
+                try
                 {
-                    if(!knob.Root){ Installed.Remove(m); continue; }
-                    if(!knob.Joint)Bind(knob);
-                    continue;
+                    ServiceTerminalApi.Api.AddKnob(m,t.Station.pitstop,by=>Step(m,by));
+                    Main.Log("Added "+(t.Choices.Count()-1)+"-grade selector at "+t.Yard+" "+m.name);
                 }
-                if(Failed.TryGetValue(m,out _) || !t.Choices.Skip(1).Any(id=>Api.GetFuel(id)?.Dedicated==true))continue;
-                try { Install(t); }
-                catch(Exception e)
-                {
-                    Failed.Add(m,null);
-                    Main.WarnOnce("Selector knob at "+t.Yard+" "+m.name+": "+e.Message);
-                }
+                catch(Exception e){ Main.WarnOnce("Selector knob at "+t.Yard+" "+m.name+": "+e.Message); }
             }
         }
 
-        static Vector3 Frame(Vector3 d,Transform face)=>
-            new Vector3(Vector3.Dot(face.right,d),Vector3.Dot(face.up,d),Vector3.Dot(face.forward,d));
-        static IEnumerable<Vector3> Corners(Transform t,Bounds b)
+        static void Step(LocoResourceModule m,int dir)
         {
-            for(int i=0;i<8;i++)
-            {
-                var p=b.center+Vector3.Scale(b.extents,new Vector3((i&1)==0?-1:1,(i&2)==0?-1:1,(i&4)==0?-1:1));
-                yield return t?t.TransformPoint(p):p; // A null transform means world-space bounds.
-            }
-        }
-        // Extent of a renderer in the panel frame (x along the row, y up, z into the panel).
-        static bool Box(Renderer r,Transform face,Vector3 origin,out Vector3 min,out Vector3 max)
-        {
-            min=Vector3.positiveInfinity;max=Vector3.negativeInfinity;
-            var mf=r.GetComponent<MeshFilter>();
-            var points=mf && mf.sharedMesh && !r.isPartOfStaticBatch ? Corners(mf.transform,mf.sharedMesh.bounds) :
-                Corners(null,r.bounds);
-            foreach(var p in points){var q=Frame(p-origin,face);min=Vector3.Min(min,q);max=Vector3.Max(max,q);}
-            return min.x<=max.x;
-        }
-
-        static void Install(SharedTerminal t)
-        {
-            var m=t.Module;
-            var pit=t.Station.pitstop;
-            var source=pit.selectorKnob;
-            if(!source)throw new InvalidOperationException("The service point has no selector knob to copy.");
-            var face=m.resourceTypeText ? m.resourceTypeText.transform : throw new InvalidOperationException("Terminal has no label.");
-            var lever=m.GetComponentsInChildren<ControlSpec>(true).FirstOrDefault(c=>c is Lever || c is Rotary);
-            if(!lever)throw new InvalidOperationException("Terminal has no valve lever.");
-            // Cabinet scope: the lowest ancestor of the lever that also holds the terminal's gauge.
-            var scope=lever.transform;
-            while(scope.parent && !(m.indicator && m.indicator.transform.IsChildOf(scope)))scope=scope.parent;
-            var pivot=Frame(lever.transform.position-face.position,face);
-            // The pivot block is the smallest fixed mesh around the lever pivot.
-            Vector3 blockMin=pivot-new Vector3(.04f,.04f,.04f),blockMax=pivot+new Vector3(.04f,.04f,.04f);
-            float best=float.PositiveInfinity;
-            foreach(var r in scope.GetComponentsInChildren<Renderer>(true))
-            {
-                if(!r.enabled || r.transform.IsChildOf(lever.transform) || !Box(r,face,face.position,out var a,out var b))continue;
-                var size=b-a;
-                if(size.x>.6f || size.y>.6f || size.z>.6f)continue;
-                bool around=pivot.x>=a.x-.03f && pivot.x<=b.x+.03f && pivot.y>=a.y-.03f && pivot.y<=b.y+.03f && pivot.z>=a.z-.03f && pivot.z<=b.z+.03f;
-                float volume=size.x*size.y*size.z;
-                if(around && volume<best){best=volume;blockMin=a;blockMax=b;}
-            }
-            if(float.IsPositiveInfinity(best))Main.WarnOnce("No pivot block mesh found at "+m.name+". Using the lever pivot.");
-            if(source.GetComponentsInChildren<ControlSpec>(true).Any(c=>c.colliderGameObjects!=null &&
-                c.colliderGameObjects.Any(go=>go && !go.transform.IsChildOf(source.transform))))
-                throw new InvalidOperationException("The selector knob uses colliders outside its own object.");
-
-            var copy=Locations.InactiveClone(source.transform,scope);
-            try
-            {
-                copy.name="BetterFuelsApi.Selector."+m.name;
-                Locations.CleanControls(copy);
-                var zones=OwnHoverZones(copy,source.transform);
-                var k=copy.transform;
-                var panel=pit.selectedCarText?pit.selectedCarText.transform:pit.transform;
-                k.rotation=face.rotation*(Quaternion.Inverse(panel.rotation)*source.transform.rotation);
-                var ps=scope.lossyScale;var ss=source.transform.lossyScale;
-                k.localScale=new Vector3(ss.x/ps.x,ss.y/ps.y,ss.z/ps.z);
-                k.position=face.position;
-                Vector3 kMin=Vector3.positiveInfinity,kMax=Vector3.negativeInfinity;
-                foreach(var r in copy.GetComponentsInChildren<Renderer>(true))
-                    if(!zones.Any(z=>r.transform.IsChildOf(z)) && Box(r,face,k.position,out var a,out var b)){kMin=Vector3.Min(kMin,a);kMax=Vector3.Max(kMax,b);}
-                if(kMin.x>kMax.x)throw new InvalidOperationException("The selector knob has no visible mesh.");
-                // Sit just right of the block (as the player faces the terminal), level with its centre,
-                // and mount flush with its back face.
-                var at=new Vector3(blockMax.x+.01f-kMin.x,(blockMin.y+blockMax.y-kMin.y-kMax.y)/2,blockMax.z-kMax.z);
-                k.position=face.position+face.right*at.x+face.up*at.y+face.forward*at.z;
-                copy.SetActive(true);
-                foreach(var spec in copy.GetComponentsInChildren<ControlSpec>(true))
-                {
-                    if(!spec.gameObject.activeInHierarchy || spec.GetComponent<ControlImplBase>())continue;
-                    ControlsInstantiatorBase.Instance.Spawn(spec);
-                    if(!spec.GetComponent<ControlImplBase>())throw new InvalidOperationException("Could not create the knob control.");
-                }
-                var knob=new Knob{Terminal=t,Root=copy,Error=pit.errorSound};
-                Installed.Add(m,knob);
-                Bind(knob);
-                Main.Log("Added "+(t.Choices.Count()-1)+"-grade selector at "+t.Yard+" "+m.name);
-            }
-            catch{ copy.SetActive(false); Object.Destroy(copy); throw; }
-        }
-        // A control's mouse hover zone (nonVrStaticInteractionArea) usually sits outside the knob model, so a
-        // plain clone would keep pointing at the station selector's zone and take it over. Give every cloned
-        // control its own copy of the zone, parented to the knob at the same offset, so it moves with the model.
-        internal static List<Transform> OwnHoverZones(GameObject copy,Transform source)
-        {
-            var zones=new List<Transform>();
-            foreach(var spec in copy.GetComponentsInChildren<ControlSpec>(true))
-            {
-                var field=AccessTools.Field(spec.GetType(),"nonVrStaticInteractionArea");
-                if(field==null || !(field.GetValue(spec) is Component area) || !area)continue;
-                if(area.transform.IsChildOf(copy.transform)){ zones.Add(area.transform); continue; }
-                var zone=Object.Instantiate(area.gameObject,copy.transform,false);
-                zone.name=area.gameObject.name;
-                zone.SetActive(false);
-                var t=zone.transform;
-                t.localPosition=source.InverseTransformPoint(area.transform.position);
-                t.localRotation=Quaternion.Inverse(source.rotation)*area.transform.rotation;
-                var a=area.transform.lossyScale;var b=source.lossyScale;
-                t.localScale=new Vector3(a.x/b.x,a.y/b.y,a.z/b.z);
-                // Drop runtime state copied from the live zone so the new control can initialise it.
-                foreach(var c in zone.GetComponentsInChildren<Component>(true))
-                    if(c && c.GetType().Name=="GOActiveDetector")Object.DestroyImmediate(c);
-                var own=zone.GetComponent(area.GetType());
-                var handler=AccessTools.Field(area.GetType(),"grabHandler");
-                if(own && handler!=null)handler.SetValue(own,null);
-                field.SetValue(spec,own);
-                zones.Add(t);
-            }
-            return zones;
-        }
-        // The rotary implementation adds its stepped joint during initialisation, a frame or more later.
-        static void Bind(Knob k)
-        {
-            var joint=k.Root.GetComponentInChildren<SteppedJoint>(true);
-            if(!joint)return;
-            k.Joint=joint;
-            joint.PositionChanged+=args=>Step(k,args.delta);
-        }
-        static void Step(Knob k,float delta)
-        {
-            var t=k.Terminal;
-            if(delta==0 || !k.Root || Api.GetSharedTerminal(t.Module)!=t)return;
-            int dir=delta>0?1:-1;
+            var t=Api.GetSharedTerminal(m);
+            if(t==null)return;
             var list=t.Choices.ToList();
             int n=list.Count;
             if(n<2)return;
@@ -232,11 +95,8 @@ namespace BetterFuelsApi
             // Skip grades this vehicle or player cannot take, so every notch lands on something usable.
             for(int i=1;i<n;i++)
                 if(t.TrySelect(list[((at+dir*i)%n+n)%n],out reason))return;
-            if(k.Error)AudioSource.PlayClipAtPoint(k.Error,k.Root.transform.position);
-            // The game rewrites the status line every frame, so the Screen patch keeps the reason up for a few seconds.
-            t.Notice=(reason??"Nothing else to select").ToUpperInvariant();
-            t.NoticeUntil=Time.time+4;
-            Main.Log("Selector at "+t.Yard+" "+t.Module.name+" did not change: "+(reason??"no other choice")+" (choices: "+string.Join(", ",list)+")");
+            ServiceTerminalApi.Api.GetKnob(m)?.Refuse(reason??"Nothing else to select");
+            Main.Log("Selector at "+t.Yard+" "+m.name+" did not change: "+(reason??"no other choice")+" (choices: "+string.Join(", ",list)+")");
         }
 
         [HarmonyPatch(typeof(LocoResourceModule),"SetUnitsToBuy")]
@@ -267,7 +127,6 @@ namespace BetterFuelsApi
             {
                 var t=Api.GetSharedTerminal(__instance);
                 if(t==null || !t.Station)return;
-                if(t.Notice!=null && Time.time<t.NoticeUntil){ __instance.statusText.text=t.Notice; return; }
                 if(!t.Station.pitstop.IsOccupied)return;
                 if(t.Guarded && Api.MissingLicense(t.SelectedId)!=null)__instance.statusText.text="LOCKED";
                 else if(SharedTerminal.Incompatible.Is(__instance))return;

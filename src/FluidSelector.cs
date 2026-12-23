@@ -97,7 +97,7 @@ namespace BetterFuelsApi
             var off=Vector3.ProjectOnPlane(cabinet.position-origin,Vector3.up); off-=axis*Vector3.Dot(off,axis);
             return off.sqrMagnitude<.35f*.35f && (!m.resourceTypeText || Vector3.Dot(m.resourceTypeText.transform.right,axis)>.9f);
         }
-        internal static bool OwnLayout(PitStopStation s)=>s.GetComponentsInParent<MonoBehaviour>(true).Any(c=>c && c.GetType().FullName=="ServiceTerminalApi.BuiltStop");
+        internal static bool OwnLayout(PitStopStation s)=>ServiceTerminalApi.Api.GetStopOf(s)!=null;
         // A pump or charger box that stands apart from its terminal, or null.
         internal static Transform LoosePump(LocoResourceModule m)
         {
@@ -190,7 +190,7 @@ namespace BetterFuelsApi
                 foreach(var c in copy.GetComponentsInChildren<Component>(true))
                     if(c is PitStop || c is PitStopStation || c is CashRegisterBase || (c is Collider col && col.isTrigger))Object.DestroyImmediate(c);
                 Locations.CleanControls(copy);
-                Knobs.OwnHoverZones(copy,scope);
+                ServiceTerminalApi.Api.OwnHoverZones(copy,scope);
                 copy.transform.SetPositionAndRotation(scope.position+axis*bay,scope.rotation);
                 var mark=copy.AddComponent<FluidSelectorCabinet>();
                 mark.Moved=right.Select(x=>x.Cabinet).ToArray(); mark.By=by;

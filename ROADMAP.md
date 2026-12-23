@@ -43,7 +43,7 @@ Offline checks cover the API logic (83 checks, tests/results.txt). Everything th
 - [ ] Custom Car Loader: a CCL car mod with SDK/Examples/CCL/BetterFuels.json gets its tank and burner, a broken file logs an error under the car mod's id, and nothing is scanned without CCL installed
 - [ ] CCL cars on native engines (e.g. DE6-981, BR86) take yard grades and engine sound with no BetterFuels.json
 - [ ] Upgrade from 0.2.4 with an existing save: tanks, stock and prices load
-- [ ] No errors in Player.log with only BetterFuelsApi installed, and with BetterFuels
+- [ ] No errors in Player.log with only BetterFuelsApi and Service Terminal API installed, and with BetterFuels
 
 Release steps: fix what testing finds under 0.3.0, update the README changelog to drop "not yet tested in game", merge `indev` into `main`, build the zip, upload.
 

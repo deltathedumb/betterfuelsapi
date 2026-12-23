@@ -13,10 +13,13 @@
     <Managed Condition="'$(Managed)' == ''">$(DVManaged)</Managed>
     <Umm>$(Managed)/UnityModManager</Umm>
     <Umm Condition="!Exists('$(Umm)/UnityModManager.dll')">$(Managed)</Umm>
-    <AssemblySearchPaths>$(Umm);$(Managed);$(AssemblySearchPaths)</AssemblySearchPaths>
+    <TerminalApi Condition="'$(TerminalApi)' == '' and Exists('../../../ServiceTerminalApi/Mod/ServiceTerminalApi.dll')">../../../ServiceTerminalApi/Mod/ServiceTerminalApi.dll</TerminalApi>
+    <TerminalApi Condition="'$(TerminalApi)' == ''">$(Managed)/../../Mods/ServiceTerminalApi/ServiceTerminalApi.dll</TerminalApi>
+    <AssemblySearchPaths>{HintPathFromItem};$(Umm);$(Managed);$(AssemblySearchPaths)</AssemblySearchPaths>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/*.cs"/>
+    <Reference Include="ServiceTerminalApi"><HintPath>$(TerminalApi)</HintPath><Private>true</Private></Reference>
     <Compile Include="../Checks.cs"/>
     <Compile Include="../DeliveryCheck.cs"/>
     <Compile Include="../DrainCheck.cs"/>

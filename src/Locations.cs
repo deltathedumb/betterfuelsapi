@@ -161,6 +161,7 @@ namespace BetterFuelsApi
                         r.registerModules=r.registerModules.Where(x=>x).ToArray();
                 }
                 FluidSelector.Strip(t.Snapshot);
+                ServiceTerminalApi.Api.RemoveCopiedKnobs(t.Snapshot);
                 CleanControls(t.Snapshot);
             }
             catch {Object.Destroy(t.Snapshot); throw;}

@@ -2,7 +2,7 @@
 
 ## Register from your mod
 
-Add BetterFuelsApi to your UMM dependencies. Register your content on the Unity main thread after the API loads and before the world loads. Installing the runtime alone attaches no game hooks. The runtime has no player settings, hotkeys, content directory or placement editor. The only automatic JSON loading is for Custom Car Loader car mods (see below).
+Add BetterFuelsApi to your UMM dependencies. It brings in Service Terminal API 0.1.0, which your players need too. Use that mod to build new service stops on tracks. Register your content on the Unity main thread after the API loads and before the world loads. Installing the runtime alone attaches no game hooks. The runtime has no player settings, hotkeys, content directory or placement editor. The only automatic JSON loading is for Custom Car Loader car mods (see below).
 
 ```json
 "Requirements": ["BetterFuelsApi-0.3.0"]

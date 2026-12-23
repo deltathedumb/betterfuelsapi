@@ -192,9 +192,10 @@ namespace BetterFuelsApi
             try
             {
                 copy.name="BetterFuelsApi.Cabinet."+group;
+                ServiceTerminalApi.Api.RemoveCopiedKnobs(copy);
                 var tag=copy.AddComponent<GroupCabinet>(); tag.Group=group; tag.Hose=Feeds.HoseId(first);
                 Locations.CleanControls(copy);
-                Knobs.OwnHoverZones(copy,scope);
+                ServiceTerminalApi.Api.OwnHoverZones(copy,scope);
                 var module=copy.GetComponentInChildren<LocoResourceModule>(true);
                 var ray=module.receiverRaycastOrigin; float reach=module.receiverRaycastLength;
                 var rayFx=(module.raycastStartFlowEffects,module.raycastStopFlowEffects,module.raycastFlowingEffects);
