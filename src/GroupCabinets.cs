@@ -51,7 +51,7 @@ namespace BetterFuelsApi
                         if(built.TryGetValue(group,out var go) && go)continue;
                         var key=(station.GetInstanceID(),group);
                         if(Failed.Contains(key))continue;
-                        try { built[group]=Install(station,group,yard,slot); }
+                        try { built[group]=Install(station,group,yard,slot); FluidSelector.PumpAdded(station); }
                         catch(Exception e){ Failed.Add(key); Main.WarnOnce("Cabinet for "+group+" at "+yard+": "+e.Message); }
                     }
             }

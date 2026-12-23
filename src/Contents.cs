@@ -77,5 +77,9 @@ namespace BetterFuelsApi
         public bool SandBesideRepairs;
         // With the selector: space before the first fuel terminal, in terminal widths, 0 to 3.
         public float FuelGap;
+        // Put the diesel pump, and the outlets of other fuels, across the track from the terminals where there is room.
+        public bool PumpsAcross;
+        // Metres between pumps across the track, 0 to 5.
+        public float PumpGap=.6f;
     }
 }

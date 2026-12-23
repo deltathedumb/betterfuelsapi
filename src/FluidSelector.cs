@@ -15,7 +15,12 @@ namespace BetterFuelsApi
 {
     // On a yard's row of terminals: the cabinets that were moved and how far. The fields are public so a cloned service
     // point keeps them (see FluidSelector.Strip).
-    internal sealed class MovedRow : MonoBehaviour { public Transform[] Moved; public Vector3[] By; }
+    internal sealed class MovedRow : MonoBehaviour
+    {
+        public Transform[] Moved; public Vector3[] By;
+        // Outlets that went across the track, and where they were beside their terminals.
+        public Transform[] Outlets; public Vector3[] At; public Quaternion[] Turn;
+    }
 
     // 0.3.0: the row of terminals at each of the game's service points, made of Service Terminal API's components.
     // - The fluid tank selector stands between the car selector and the terminals, once a mod registers a fluid circuit.
@@ -68,10 +73,12 @@ namespace BetterFuelsApi
                     if(!has && stop.TankSelector!=null)Attach(station,stop.TankSelector);
                     continue;
                 }
-                if(Failed.TryGetValue(station,out _))continue;
+                // Yards are laid out when the player comes near, with everything around them loaded.
+                if(Failed.TryGetValue(station,out _) || (station.transform.position-PlayerManager.PlayerTransform.position).sqrMagnitude>Near*Near)continue;
                 bool selector=selectors && !has && OilTerminals(station).Any();
                 var bare=Modules(station).Where(NeedsOutlet).ToList();
-                if((!selector && bare.Count==0) || InUse(station))continue;   // In use: try again on a later tick.
+                bool pumps=Api.Terminals.PumpsAcross && !Crossed.TryGetValue(station,out _) && Modules(station).Any(HasPump);
+                if((!selector && bare.Count==0 && !pumps) || InUse(station))continue;   // In use: try again on a later tick.
                 try { Install(station,selector,bare); }
                 catch(Exception e)
                 {
@@ -88,6 +95,12 @@ namespace BetterFuelsApi
             return group!=null && Api.GetFuelFeed(group,null)==FuelFeed.Hose;
         }
         const string Outlet="DieselOutlet";
+        const float Near=150;
+        // Stations whose pumps have been across the track, or have no room there.
+        static readonly ConditionalWeakTable<PitStopStation,object> Crossed=new ConditionalWeakTable<PitStopStation,object>();
+        // A cabinet with an outlet was added: place the pumps again.
+        internal static void PumpAdded(PitStopStation station)=>Crossed.Remove(station);
+        static bool HasPump(LocoResourceModule m)=>Feeds.Hose(m) is PluggableObject hose && hose && hose.connectionTag=="diesel-hose" && hose.transform.IsChildOf(m.transform);
 
         static IEnumerable<LocoResourceModule> Modules(PitStopStation s)=>
             s.locoResourceModules && s.locoResourceModules.resourceModules!=null?s.locoResourceModules.resourceModules.Where(m=>m):Enumerable.Empty<LocoResourceModule>();
@@ -157,8 +170,11 @@ namespace BetterFuelsApi
         // Put the terminals of a cloned service point back where the game has them, without what was added.
         internal static void Strip(GameObject clone)
         {
-            foreach(var c in clone.GetComponentsInChildren<MovedRow>(true))
+            // The last move first.
+            foreach(var c in clone.GetComponentsInChildren<MovedRow>(true).Reverse())
             {
+                for(int i=0;c.Outlets!=null && i<c.Outlets.Length;i++)
+                    if(c.Outlets[i] && c.Outlets[i].IsChildOf(clone.transform)){ c.Outlets[i].localPosition=c.At[i]; c.Outlets[i].localRotation=c.Turn[i]; }
                 for(int i=0;c.Moved!=null && c.By!=null && i<c.Moved.Length && i<c.By.Length;i++)
                     if(c.Moved[i] && c.Moved[i].IsChildOf(clone.transform))Move(c.Moved[i],-c.By[i]);
                 Object.DestroyImmediate(c.gameObject);
@@ -184,7 +200,11 @@ namespace BetterFuelsApi
             float bay=free?.342f:right[0].At;
             if(bay<.2f)throw new InvalidOperationException("The first terminal is "+bay.ToString("0.00")+" m from the car selector.");
             var outlets=new HashSet<Transform>(bare.Select(Cabinet)); float room=0;
-            if(bare.Count>0){ ServiceTerminalApi.Api.GetOutletReach(Outlet,out _,out var reach); room=Mathf.Max(0,reach+.05f+.17f-.342f); }
+            // Pumps across the track need no room in the row. Without room over there, they stay in it.
+            var pumped=Modules(station).Where(HasPump).Concat(bare).Distinct().ToList();
+            pumped=pumped.OrderBy(m=>Vector3.Dot(m.transform.position-scope.position,axis)).ToList();
+            var over=Api.Terminals.PumpsAcross && pumped.Count>0?ServiceTerminalApi.Api.FindPlacesAcross(station,pumped.Count,Mathf.Clamp(Api.Terminals.PumpGap,0,5)):null;
+            if(bare.Count>0 && over==null){ ServiceTerminalApi.Api.GetOutletReach(Outlet,out _,out var reach); room=Mathf.Max(0,reach+.05f+.17f-.342f); }
             bool arrange=selector && !free;
             var by=Layout(arrange?bay:0,arrange?Mathf.Clamp(Api.Terminals.FuelGap,0,3):0,right.Select(x=>x.At).ToList(),
                 right.Select(x=>arrange?x.Kind:Kind.Fuel).ToList(),right.Select(x=>outlets.Contains(x.Cabinet)?room:0).ToList()).Select(d=>axis*d).ToArray();
@@ -206,12 +226,22 @@ namespace BetterFuelsApi
                 }
                 var mark=new GameObject("BetterFuelsApi.Row"); mark.transform.SetParent(scope.parent,false);
                 var row=mark.AddComponent<MovedRow>(); row.Moved=right.Select(x=>x.Cabinet).ToArray(); row.By=by;
+                if(over!=null)
+                {
+                    row.Outlets=pumped.Select(ServiceTerminalApi.Api.GetOutlet).ToArray();
+                    row.At=row.Outlets.Select(o=>o.localPosition).ToArray(); row.Turn=row.Outlets.Select(o=>o.localRotation).ToArray();
+                    for(int i=0;i<over.Length;i++)row.Outlets[i].SetPositionAndRotation(over[i].position,over[i].rotation);
+                }
+                Crossed.Remove(station); Crossed.Add(station,null);
                 if(tank!=null)Attach(station,tank);
-                Main.Log("Terminals at "+Locations.Yard(station.transform.position)+": "+string.Join(", ",new[]{tank!=null?"added fluid selector":null,bare.Count>0?"own outlet for "+string.Join(", ",bare.Select(m=>m.name)):null}.Where(x=>x!=null))
+                Main.Log("Terminals at "+Locations.Yard(station.transform.position)+": "+string.Join(", ",new[]{tank!=null?"added fluid selector":null,bare.Count>0?"own outlet for "+string.Join(", ",bare.Select(m=>m.name)):null,
+                    Api.Terminals.PumpsAcross && pumped.Count>0?over!=null?pumped.Count+" pumps across the track":"no room for pumps across the track":null}.Where(x=>x!=null))
                     +(right.Count==0?"":" (moved right: "+string.Join(", ",right.Select((x,i)=>x.Cabinet.name+" "+Vector3.Dot(by[i],axis).ToString("0.00")))+" m)"));
             }
             catch
             {
+                foreach(var row in scope.parent.GetComponentsInChildren<MovedRow>(true).Where(r=>r.Outlets!=null && r.By==by))
+                    for(int i=0;i<row.Outlets.Length;i++)if(row.Outlets[i]){ row.Outlets[i].localPosition=row.At[i]; row.Outlets[i].localRotation=row.Turn[i]; }
                 foreach(var go in made)if(go){ go.SetActive(false); Object.Destroy(go); }
                 foreach(var m in bare){ m.resourceHose=null; Feeds.TakeOwn(m); }
                 if(moved)for(int i=0;i<by.Length;i++)Move(right[i].Cabinet,-by[i]);
