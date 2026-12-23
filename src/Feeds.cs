@@ -97,7 +97,8 @@ namespace BetterFuelsApi
             internal float Next, FillerAt;
             internal TrainCar FillerCar;
             internal FuelFeed FillerFeed;
-            internal bool Filler;
+            internal bool Filler,Found;
+            internal LayeredAudio[] Sounds;
         }
         static readonly ConditionalWeakTable<LocoResourceModule,State> States=new ConditionalWeakTable<LocoResourceModule,State>();
         static readonly AccessTools.FieldRef<LocoResourceModule,PitStopStation> StationOf=
@@ -131,6 +132,22 @@ namespace BetterFuelsApi
             m.resourceHose=!hose?null:other?other:s.Hose;
             m.receiverRaycastOrigin=spout?s.Ray:null;
             m.bothChecksRequired=s.Both && hose && spout;
+            // The game plays a different flow sound for lever, hose and spout, and gives each terminal only its usual one.
+            var now=SoundsOf(m);
+            if(now==null || s.Sounds==null)return;
+            var want=Route(s.Sounds,hose==spout?(hose?-1:0):hose?1:2,x=>x);
+            for(int i=0;i<now.Length;i++)
+                if(!ReferenceEquals(now[i],want[i])){ if(now[i])now[i].Set(0); now[i]=want[i]; }
+        }
+        static readonly AccessTools.FieldRef<LocoResourceModule,LayeredAudio[]> SoundsOf=
+            AccessTools.FieldRefAccess<LocoResourceModule,LayeredAudio[]>("audioSourcesPerFlow");
+        // Flow sounds by mode (lever, hose, spout). When the mode in use has none, it borrows the terminal's own.
+        internal static T[] Route<T>(T[] own,int mode,Func<T,bool> has) where T:class
+        {
+            if(mode<0 || mode>=own.Length || has(own[mode]))return own;
+            var moved=new T[own.Length];
+            moved[mode]=own.FirstOrDefault(has);
+            return moved;
         }
 
         static void Refresh(LocoResourceModule m,State s)
@@ -162,11 +179,16 @@ namespace BetterFuelsApi
                 Lend(m,s,true,true);
                 if(m.AbsoluteMaxValue<=0)return;
                 if(s.Cabinet)s.Refusal=hose?"NO HOSE HERE":"NO SPOUT HERE";
+                else if(hose)return;   // No hose at this service point, so the lever alone, as the game has it.
                 Main.WarnOnce(id+" needs a "+(hose?"hose":"spout")+", but the "+m.name+" terminal at "+Locations.Yard(m.transform.position)+" has none."+(s.Cabinet?"":" It works as usual."));
                 return;
             }
+            bool filler=Filler(m,s,car,feed,plug);
+            // A terminal borrowing the hose still serves vehicles with no socket for it, such as steam locomotives and
+            // their oil, with the lever alone.
+            if(hose && !s.Hose && !s.Found){ Lend(m,s,false,false); return; }
             Lend(m,s,hose,!hose,plug);
-            if(m.AbsoluteMaxValue<=0 || Filler(m,s,car,feed,plug))return;
+            if(m.AbsoluteMaxValue<=0 || filler)return;
             s.Refusal="NO FILLER";
             Main.WarnOnce((car.carLivery?car.carLivery.id:car.name)+" has nowhere to connect a "+(hose?"hose":"spout")+" for "+id+
                 ". Give it a "+(hose?"fuel cap (a PlugSocket for "+plug.connectionTag+")":"LocoResourceReceiver for "+m.resourceType)+
@@ -180,6 +202,7 @@ namespace BetterFuelsApi
             bool found=feed==FuelFeed.Hose
                 ?Parts<PlugSocket>(car).Any(x=>x.connectionTag==plug.connectionTag && (string.IsNullOrEmpty(m.hoseSocketTag) || x.socketTag==m.hoseSocketTag))
                 :Parts<LocoResourceReceiver>(car).Any(x=>x.resourceType==m.resourceType);
+            s.Found=found;
             return s.Filler=found || !car.AreExternalInteractablesLoaded;
         }
         static IEnumerable<T> Parts<T>(TrainCar car) where T:Component
@@ -204,7 +227,7 @@ namespace BetterFuelsApi
                 {
                     if(!Rules.Stock.ContainsValue(__instance.resourceType))return;   // Repairs have nothing to connect.
                     var station=StationOf(__instance);
-                    s=new State{Hose=__instance.resourceHose,Ray=__instance.receiverRaycastOrigin,Both=__instance.bothChecksRequired,
+                    s=new State{Hose=__instance.resourceHose,Ray=__instance.receiverRaycastOrigin,Both=__instance.bothChecksRequired,Sounds=SoundsOf(__instance)?.ToArray(),
                         Stop=station && Binding.Stations.TryGetValue(station,out _),Cabinet=__instance.GetComponentInParent<GroupCabinet>()};
                     States.Add(__instance,s);
                 }

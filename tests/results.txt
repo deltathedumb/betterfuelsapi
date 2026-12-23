@@ -98,6 +98,8 @@ PASS new fuels share a hose by default
 PASS a group can name its own hose
 PASS a fuel can name another, bad ID rolled back
 PASS native groups keep their terminal's hose
+PASS a native group can be put on the shared hose
+PASS a terminal keeps its flow sound however it is connected
 PASS CCL pack overrides a group for its own cars only
 PASS CCL pack overrides native terminals and their grades
 PASS a car's rule for one fuel beats its rule for the group, and can be code
@@ -155,4 +157,4 @@ PASS parsed Diesel-Grades.json
 PASS parsed S040-Oil.json
 PASS parsed Stock-Stops.json
 PASS parsed BetterFuels.json
-157 checks passed.
+159 checks passed.

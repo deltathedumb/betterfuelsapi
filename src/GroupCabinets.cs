@@ -207,6 +207,7 @@ namespace BetterFuelsApi
                     module.raycastConnectionAudioLayered=raySound;
                 }
                 bool hose=WantsHose(group,grades),pump=hose && EquipHose(module,station,first,hoseSound);
+                if(!hose && !ray)module.flowAudioLayered=hoseSound;
                 // Stand it against the end of the row, by its own width and the pump's.
                 copy.transform.position=scope.position;
                 var own=Width(copy.transform,scope.position,axis);

@@ -223,6 +223,13 @@ class Checks
         Check(Feeds.HoseId(wood)=="check.other" && Invalid(()=>wood.Change(f=>f.Hose="bad id!")) && wood.Hose=="check.other","a fuel can name another, bad ID rolled back");
         var piped=Grade("check.piped"); piped.Group="dv.diesel"; piped.Hose="check.hose";
         Check(Invalid(()=>piped.Check()) && Invalid(()=>Api.GetGroup("dv.diesel").Hose="check.hose") && Invalid(()=>woods.Hose="bad id!"),"native groups keep their terminal's hose");
+        var oils=Api.GetGroup("dv.oil");
+        oils.Feed=FuelFeed.Hose;
+        Check(Api.GetFuelFeed("dv.oil",plain)==FuelFeed.Hose,"a native group can be put on the shared hose");
+        oils.Feed=null;
+        Func<string,bool> has=x=>x!=null;
+        Check(Feeds.Route(new[]{"oil",null,null},1,has).SequenceEqual(new[]{null,"oil",null}) && Feeds.Route(new[]{null,"diesel",null},0,has).SequenceEqual(new[]{"diesel",null,null})
+            && Feeds.Route(new[]{null,"diesel",null},1,has)[1]=="diesel" && Feeds.Route(new[]{"oil",null,null},-1,has)[0]=="oil","a terminal keeps its flow sound however it is connected");
         // The vehicle has the last word.
         Api.Install(Pack.Parse(CustomCars.Prepare(@"{""Feeds"":[{""Group"":""check.fueloil"",""Feed"":""LeverOnly""},{""Group"":""dv.diesel"",""Feed"":""LeverOnly"",""Liveries"":[""CheckCar""]}]}",
             new List<(string Car,List<string> Liveries)>{("CheckCar",new List<string>{"check.own"}),("CheckTender",new List<string>{"check.tender"})})),null);
