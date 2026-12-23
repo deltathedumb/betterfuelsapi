@@ -28,7 +28,7 @@ namespace BetterFuelsApi
         static readonly ConditionalWeakTable<PitStopStation,Dictionary<string,GameObject>> Built=new ConditionalWeakTable<PitStopStation,Dictionary<string,GameObject>>();
         static readonly HashSet<(int,string)> Failed=new HashSet<(int,string)>();
         static float rescan;
-        const float Gap=.171f;   // Half a terminal, as between the other fuels.
+        const float Gap=.002f;   // Between two cabinets in the game's own rows.
 
         internal static IEnumerable<string> GroupsAt(string yard)=>
             Api.Fuels.Values.Where(f=>f.Dedicated && !Rules.Stock.ContainsKey(f.Group) && f.OfferedAt(yard))

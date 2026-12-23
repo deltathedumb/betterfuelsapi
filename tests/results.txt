@@ -132,8 +132,9 @@ PASS an empty tank leaves the game's own EMPTY oil
 PASS lever fills as usual water
 PASS reversing takes back the fill water
 PASS water still stops at zero
-PASS half a terminal between fuels, repairs stay together
-PASS added cabinets keep their own gap
+PASS sand joins the repairs, then a gap, oil and diesel
+PASS the same row without diesel
+PASS one gap only, and none without services
 PASS CCL pack without liveries covers every livery in the mod
 PASS CCL pack keeps livery ids it names
 PASS CCL car id expands to its liveries
@@ -154,4 +155,4 @@ PASS parsed Diesel-Grades.json
 PASS parsed S040-Oil.json
 PASS parsed Stock-Stops.json
 PASS parsed BetterFuels.json
-156 checks passed.
+157 checks passed.

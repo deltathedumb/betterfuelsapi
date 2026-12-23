@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using DV.CabControls;
 using DV.CabControls.Spec;
 using DV.CashRegister;
+using DV.ThingTypes;
 using LocoSim.Resources;
 using TMPro;
 using UnityEngine;
@@ -18,7 +19,8 @@ namespace BetterFuelsApi
 
     // 0.3.0: a fluid tank selector, a copy of the service point's car selector placed between it and the lever
     // terminals. The car selector stays where it is. The copy takes the bay of the first terminal to its right, and
-    // every terminal from there on moves one bay further right, with half a bay more between two fuels. Its knob steps through the oil tanks of the selected vehicle: the engine oil (cylinder oil on a
+    // every terminal from there on moves one bay further right. Sand also moves in beside the repairs, with half a bay
+    // of space between them and the fuels. Its knob steps through the oil tanks of the selected vehicle: the engine oil (cylinder oil on a
     // steam locomotive) and every fluid reservoir a mod registers, such as hydraulic oil. The oil terminal then
     // offers only the grades for that tank. Only the oil terminal reads it: fuel, coal, sand, water, charge and the
     // repair modules (body, wheels, powertrain) are never changed.
@@ -93,23 +95,24 @@ namespace BetterFuelsApi
         static List<(Transform Cabinet,float At,Kind Kind)> RightOf(PitStopStation s,Vector3 origin,Vector3 axis)=>
             Modules(s).Select(m=>(Cabinet:Cabinet(m),Module:m)).GroupBy(x=>x.Cabinet).Select(g=>g.First())
                 .Select(x=>(x.Cabinet,Vector3.Dot(x.Cabinet.position-origin,axis),x.Module.GetComponentInParent<GroupCabinet>()?Kind.Added:
-                    Rules.Stock.ContainsValue(x.Module.resourceType)?Kind.Fuel:Kind.Repair))
+                    Rules.Stock.ContainsValue(x.Module.resourceType) && x.Module.resourceType!=ResourceType.Sand && x.Module.resourceType!=ResourceType.Water?Kind.Fuel:Kind.Service))
                 .Where(x=>x.Item2>.05f).OrderBy(x=>x.Item2).ToList();
-        internal enum Kind { Repair, Fuel, Added }
-        // How far each terminal moves right: one bay for the selector, then half a bay more after every gap between
-        // two fuels. An added cabinet already stands half a bay from its neighbour.
-        internal static float[] Offsets(float bay,IList<Kind> row)
+        // Repairs, sand and water are services. Oil, diesel, coal and charge are fuels. Added cabinets come last.
+        internal enum Kind { Service, Fuel, Added }
+        // How far each terminal moves right to make this row: the selector's bay, the services, half a bay of space,
+        // the fuels, then the added cabinets. Terminals of one kind keep their order, so the diesel pump stays last.
+        internal static float[] Layout(float bay,IList<float> at,IList<Kind> row)
         {
             var by=new float[row.Count];
-            float at=bay;
-            for(int i=0;i<row.Count;i++)
+            var order=Enumerable.Range(0,row.Count).OrderBy(i=>row[i]).ToList();   // OrderBy is stable.
+            bool services=row.Contains(Kind.Service);
+            for(int slot=0;slot<order.Count;slot++)
             {
-                if(i>0 && row[i]==Kind.Fuel && row[i-1]!=Kind.Repair)at+=bay/2;
-                by[i]=at;
+                int i=order[slot];
+                by[i]=at[slot]-at[i]+bay+(services && row[i]!=Kind.Service?bay/2:0);
             }
             return by;
         }
-
         // Take the selector out of a cloned service point and put the terminals back.
         internal static void Strip(GameObject clone)
         {
@@ -146,7 +149,7 @@ namespace BetterFuelsApi
             if(right.Count==0)throw new InvalidOperationException("No lever terminals right of the car selector.");
             float bay=right[0].At;
             if(bay<.2f || bay>1)throw new InvalidOperationException("The first terminal is "+bay.ToString("0.00")+" m from the car selector.");
-            var by=Offsets(bay,right.Select(x=>x.Kind).ToList()).Select(d=>axis*d).ToArray();
+            var by=Layout(bay,right.Select(x=>x.At).ToList(),right.Select(x=>x.Kind).ToList()).Select(d=>axis*d).ToArray();
             bool moved=false;
 
             var copy=Locations.InactiveClone(scope,scope.parent);
@@ -184,7 +187,7 @@ namespace BetterFuelsApi
                 pit.CarExited+=()=>Refresh(panel);
                 Bind(panel);
                 Refresh(panel);
-                Main.Log("Added fluid selector at "+Locations.Yard(station.transform.position)+" (moved right: "+string.Join(", ",right.Select((x,i)=>x.Cabinet.name+" "+by[i].magnitude.ToString("0.00")))+" m)");
+                Main.Log("Added fluid selector at "+Locations.Yard(station.transform.position)+" (moved right: "+string.Join(", ",right.Select((x,i)=>x.Cabinet.name+" "+Vector3.Dot(by[i],axis).ToString("0.00")))+" m)");
             }
             catch
             {

@@ -389,11 +389,14 @@ class Checks
             Shares030();
             Feeds030();
             DrainCheck.Test(stub,Check);
-            const FluidSelector.Kind R=FluidSelector.Kind.Repair,F=FluidSelector.Kind.Fuel,A=FluidSelector.Kind.Added;
-            bool Moves(FluidSelector.Kind[] row,params double[] by)=>FluidSelector.Offsets(1,row).Select((x,i)=>Near(x,by[i])).All(x=>x);
-            // The game's rows: electrical, mechanical, wheels, body, oil, sand and, at most yards, diesel.
-            Check(Moves(new[]{R,R,R,R,F,F,F},1,1,1,1,1,1.5,2) && Moves(new[]{R,R,R,R,F,F},1,1,1,1,1,1.5),"half a terminal between fuels, repairs stay together");
-            Check(Moves(new[]{F,F,A,A},1,1.5,1.5,1.5) && Moves(new[]{F,A,F},1,1,1.5),"added cabinets keep their own gap");
+            const FluidSelector.Kind S=FluidSelector.Kind.Service,F=FluidSelector.Kind.Fuel,A=FluidSelector.Kind.Added;
+            // Where each terminal ends up, in bays from the car selector. The fluid tank selector takes 1.
+            bool Ends(FluidSelector.Kind[] row,params double[] at)=>FluidSelector.Layout(1,row.Select((x,i)=>i+1f).ToList(),row)
+                .Select((by,i)=>Near(i+1+by,at[i])).All(x=>x);
+            // The game's row: electrical, mechanical, wheels, body, oil, sand and, at most yards, diesel.
+            Check(Ends(new[]{S,S,S,S,F,S,F},2,3,4,5,7.5,6,8.5),"sand joins the repairs, then a gap, oil and diesel");
+            Check(Ends(new[]{S,S,S,S,F,S},2,3,4,5,7.5,6),"the same row without diesel");
+            Check(Ends(new[]{S,F,F,A,A},2,3.5,4.5,5.5,6.5) && Ends(new[]{F,F},2,3),"one gap only, and none without services");
             stub.UnpatchAll(stub.Id);
         }
         CustomCars030();
