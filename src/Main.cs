@@ -159,8 +159,8 @@ namespace BetterFuelsApi
             if(active.Contains("cabinets"))
                 try { BetterFuelsApi.Knobs.Tick(); } catch(Exception e){ WarnOnce(e.ToString()); }
             try { Locations.Tick(); } catch(Exception e){ WarnOnce(e.ToString()); }
-            if(FluidSelector.Wanted)
-                try { FluidSelector.Tick(); } catch(Exception e){ WarnOnce("Fluid selector: "+e.Message); }
+            if(FluidSelector.Wanted || active.Contains("feeds"))
+                try { FluidSelector.Tick(); } catch(Exception e){ WarnOnce("Terminal rows: "+e.Message); }
             if(GroupCabinets.Wanted)
                 try { GroupCabinets.Tick(); } catch(Exception e){ WarnOnce(e.ToString()); }
             if(active.Contains("enginesound"))

@@ -13,17 +13,20 @@ using Object=UnityEngine.Object;
 
 namespace BetterFuelsApi
 {
-    // On the placed selector: the cabinets it moved and how far. The fields are public so a cloned service point
-    // keeps them (see FluidSelector.Strip).
-    internal sealed class FluidSelectorCabinet : MonoBehaviour { public Transform[] Moved; public Vector3[] By; }
+    // On a yard's row of terminals: the cabinets that were moved and how far. The fields are public so a cloned service
+    // point keeps them (see FluidSelector.Strip).
+    internal sealed class MovedRow : MonoBehaviour { public Transform[] Moved; public Vector3[] By; }
 
-    // 0.3.0: a fluid tank selector, a copy of the service point's car selector placed between it and the lever
-    // terminals. The car selector stays where it is. The copy takes the bay of the first terminal to its right, and
-    // every terminal from there on moves one bay further right. Api.Terminals can turn it off, bring sand in beside
-    // the repairs and leave space before the fuels. Its knob steps through the oil tanks of the selected vehicle: the engine oil (cylinder oil on a
-    // steam locomotive) and every fluid reservoir a mod registers, such as hydraulic oil. The oil terminal then
-    // offers only the grades for that tank. Only the oil terminal reads it: fuel, coal, sand, water, charge and the
-    // repair modules (body, wheels, powertrain) are never changed.
+    // 0.3.0: the row of terminals at each of the game's service points, made of Service Terminal API's components.
+    // - The fluid tank selector stands between the car selector and the terminals, once a mod registers a fluid circuit.
+    //   Its knob steps through the oil tanks of the selected vehicle: the engine oil (cylinder oil on a steam locomotive)
+    //   and every fluid reservoir a mod registers, such as hydraulic oil. The oil terminal then offers only the grades for
+    //   that tank. No other terminal reads it.
+    // - Every fuel type has its own terminal and its own outlet. A native group whose Feed is Hose, but which the game gives
+    //   no hose, gets a diesel outlet of its own beside its terminal.
+    // The terminals to the right make room. Api.Terminals can turn the selector off, bring sand in beside the repairs and
+    // leave space before the fuels. A stop built with Service Terminal API has these as parts of its own, placed by its
+    // player or mod, so there only the tank selector's screen and knob are served.
     internal static class FluidSelector
     {
         internal static bool Wanted;
@@ -33,10 +36,7 @@ namespace BetterFuelsApi
         sealed class Panel
         {
             internal PitStopStation Station;
-            internal GameObject Root;
-            internal TextMeshPro Screen;
-            internal SteppedJoint Joint;
-            internal AudioClip Error;
+            internal ServiceTerminalApi.TankSelector Tank;
             internal readonly List<(string Circuit,string Label)> Tanks=new List<(string,string)>();
             internal int Index;
             internal TrainCar Car;
@@ -47,7 +47,7 @@ namespace BetterFuelsApi
         // The circuit of the chosen tank (null for the engine oil), or None.
         internal static string Target(PitStopStation s)
         {
-            if(!s || !Panels.TryGetValue(s,out var p) || !p.Root || p.Car==null || !p.Car || p.Tanks.Count==0)return None;
+            if(!s || !Panels.TryGetValue(s,out var p) || !p.Tank.Root || p.Car==null || !p.Car || p.Tanks.Count==0)return None;
             return p.Tanks[Math.Min(p.Index,p.Tanks.Count-1)].Circuit;
         }
 
@@ -56,26 +56,38 @@ namespace BetterFuelsApi
 
         internal static void Tick()
         {
-            if(!Api.Terminals.FluidSelector || !PlayerManager.PlayerTransform || !Api.HasCircuits)return;
+            bool selectors=ServiceTerminalApi.Api.UseTankSelectors=Wanted && Api.Terminals.FluidSelector && Api.HasCircuits;
+            if(!PlayerManager.PlayerTransform || !ServiceTerminalApi.Api.Ready)return;
             foreach(var station in Object.FindObjectsOfType<PitStopStation>())
             {
                 if(!station || !station.isActiveAndEnabled || !station.pitstop || station.GetComponentInParent<CreatedStop>())continue;
-                if(Panels.TryGetValue(station,out var panel))
+                bool has=Panels.TryGetValue(station,out _);
+                var stop=ServiceTerminalApi.Api.GetStopOf(station);
+                if(stop!=null)
                 {
-                    if(!panel.Root){ Panels.Remove(station); continue; }
-                    if(!panel.Joint)Bind(panel);
+                    if(!has && stop.TankSelector!=null)Attach(station,stop.TankSelector);
                     continue;
                 }
-                if(Failed.TryGetValue(station,out _) || !OilTerminals(station).Any())continue;
-                if(InUse(station))continue;   // Try again on a later tick.
-                try { Install(station); }
+                if(Failed.TryGetValue(station,out _))continue;
+                bool selector=selectors && !has && OilTerminals(station).Any();
+                var bare=Modules(station).Where(NeedsOutlet).ToList();
+                if((!selector && bare.Count==0) || InUse(station))continue;   // In use: try again on a later tick.
+                try { Install(station,selector,bare); }
                 catch(Exception e)
                 {
                     Failed.Add(station,null);
-                    Main.WarnOnce("Fluid selector at "+Locations.Yard(station.transform.position)+": "+e.Message);
+                    Main.WarnOnce("Terminals at "+Locations.Yard(station.transform.position)+": "+e.Message);
                 }
             }
         }
+        // One of the game's terminals whose fuel is to go through a hose, and that has none. It gets its own.
+        static bool NeedsOutlet(LocoResourceModule m)
+        {
+            if(m.GetComponentInParent<GroupCabinet>() || Feeds.Hose(m) || Feeds.HasSpout(m))return false;
+            var group=Rules.Stock.FirstOrDefault(x=>x.Value==m.resourceType).Key;
+            return group!=null && Api.GetFuelFeed(group,null)==FuelFeed.Hose;
+        }
+        const string Outlet="DieselOutlet";
 
         static IEnumerable<LocoResourceModule> Modules(PitStopStation s)=>
             s.locoResourceModules && s.locoResourceModules.resourceModules!=null?s.locoResourceModules.resourceModules.Where(m=>m):Enumerable.Empty<LocoResourceModule>();
@@ -97,7 +109,6 @@ namespace BetterFuelsApi
             var off=Vector3.ProjectOnPlane(cabinet.position-origin,Vector3.up); off-=axis*Vector3.Dot(off,axis);
             return off.sqrMagnitude<.35f*.35f && (!m.resourceTypeText || Vector3.Dot(m.resourceTypeText.transform.right,axis)>.9f);
         }
-        internal static bool OwnLayout(PitStopStation s)=>ServiceTerminalApi.Api.GetStopOf(s)!=null;
         // A pump or charger box that stands apart from its terminal, or null.
         internal static Transform LoosePump(LocoResourceModule m)
         {
@@ -128,103 +139,95 @@ namespace BetterFuelsApi
         internal enum Kind { Service, Fuel, Added }
         // How far each terminal moves right to make this row: the selector's bay, the services, a gap in bays,
         // the fuels, then the added cabinets. Terminals of one kind keep their order, so the diesel pump stays last.
-        internal static float[] Layout(float bay,float gap,IList<float> at,IList<Kind> row)
+        // extra is the room each needs to its right for an outlet it is about to get.
+        internal static float[] Layout(float bay,float gap,IList<float> at,IList<Kind> row,IList<float> extra=null)
         {
             var by=new float[row.Count];
             var order=Enumerable.Range(0,row.Count).OrderBy(i=>row[i]).ToList();   // OrderBy is stable.
             bool services=row.Contains(Kind.Service);
+            float push=0;
             for(int slot=0;slot<order.Count;slot++)
             {
                 int i=order[slot];
-                by[i]=at[slot]-at[i]+bay+(services && row[i]!=Kind.Service?bay*gap:0);
+                by[i]=at[slot]-at[i]+bay+(services && row[i]!=Kind.Service?bay*gap:0)+push;
+                if(extra!=null)push+=extra[i];
             }
             return by;
         }
-        // Take the selector out of a cloned service point and put the terminals back.
+        // Put the terminals of a cloned service point back where the game has them, without what was added.
         internal static void Strip(GameObject clone)
         {
-            foreach(var c in clone.GetComponentsInChildren<FluidSelectorCabinet>(true))
+            foreach(var c in clone.GetComponentsInChildren<MovedRow>(true))
             {
                 for(int i=0;c.Moved!=null && c.By!=null && i<c.Moved.Length && i<c.By.Length;i++)
                     if(c.Moved[i] && c.Moved[i].IsChildOf(clone.transform))Move(c.Moved[i],-c.By[i]);
                 Object.DestroyImmediate(c.gameObject);
             }
-        }
-        static string PathFrom(Transform root,Transform t)
-        {
-            var parts=new List<string>();
-            for(var x=t;x && x!=root;x=x.parent)parts.Insert(0,x.name);
-            return string.Join("/",parts);
+            foreach(var t in clone.GetComponentsInChildren<Transform>(true).Where(t=>t.name=="ServiceTerminalApi."+Outlet).ToList())
+                if(t)Object.DestroyImmediate(t.gameObject);
         }
 
-        static void Install(PitStopStation station)
+        static void Install(PitStopStation station,bool selector,List<LocoResourceModule> bare)
         {
             var pit=station.pitstop;
-            if(!pit.selectorKnob || !pit.selectedCarText)throw new InvalidOperationException("The service point has no car selector to copy.");
+            if(!pit.selectorKnob || !pit.selectedCarText)throw new InvalidOperationException("The service point has no car selector.");
             // The selector cabinet: the lowest object holding both the knob and its screen.
             var scope=pit.selectorKnob.transform;
             while(scope && !pit.selectedCarText.transform.IsChildOf(scope))scope=scope.parent;
             if(!scope)throw new InvalidOperationException("Car selector parts have no common parent.");
-            var register=CashRegisterBase.allCashRegisters.OfType<CashRegisterWithModules>().FirstOrDefault(r=>r && r.transform.IsChildOf(scope));
-            if(scope.GetComponentsInChildren<LocoResourceModule>(true).Length>0 || station.transform.IsChildOf(scope) || register)
-                throw new InvalidOperationException("The car selector shares its object with other terminals.");
-            var face=pit.selectedCarText.transform;
-            var axis=Vector3.ProjectOnPlane(face.right,Vector3.up).normalized;
+            var axis=Vector3.ProjectOnPlane(pit.selectedCarText.transform.right,Vector3.up).normalized;
             if(axis.sqrMagnitude<.5f)throw new InvalidOperationException("The car selector is not upright.");
             // Everything in the row right of the car selector. The register and charger are on its left.
             var right=RightOf(station,scope.position,axis);
-            // With a free bay beside it, or no terminals there at all, nothing has to make room.
-            if(right.Count>0 && right[0].At>.66f)right.Clear();
-            // A stop built with Service Terminal API is laid out by its player or mod, and its pump is a piece of its own.
-            if(right.Count>0 && OwnLayout(station))throw new InvalidOperationException("No free space beside the car selector. Move the terminals one place to the right.");
-            float bay=right.Count==0?.342f:right[0].At;
+            // With a free bay beside it, or no terminals there at all, nothing has to make room for the selector.
+            bool free=right.Count==0 || right[0].At>.66f;
+            float bay=free?.342f:right[0].At;
             if(bay<.2f)throw new InvalidOperationException("The first terminal is "+bay.ToString("0.00")+" m from the car selector.");
-            var by=Layout(bay,Mathf.Clamp(Api.Terminals.FuelGap,0,3),right.Select(x=>x.At).ToList(),right.Select(x=>x.Kind).ToList()).Select(d=>axis*d).ToArray();
-            bool moved=false;
+            var outlets=new HashSet<Transform>(bare.Select(Cabinet)); float room=0;
+            if(bare.Count>0){ ServiceTerminalApi.Api.GetOutletReach(Outlet,out _,out var reach); room=Mathf.Max(0,reach+.05f+.17f-.342f); }
+            bool arrange=selector && !free;
+            var by=Layout(arrange?bay:0,arrange?Mathf.Clamp(Api.Terminals.FuelGap,0,3):0,right.Select(x=>x.At).ToList(),
+                right.Select(x=>arrange?x.Kind:Kind.Fuel).ToList(),right.Select(x=>outlets.Contains(x.Cabinet)?room:0).ToList()).Select(d=>axis*d).ToArray();
 
-            var copy=Locations.InactiveClone(scope,scope.parent);
+            ServiceTerminalApi.TankSelector tank=null; var made=new List<GameObject>(); bool moved=false;
             try
             {
-                copy.name="BetterFuelsApi.FluidSelector";
-                // Only the knob and the cabinet: no second car-selection logic, triggers or registers.
-                foreach(var c in copy.GetComponentsInChildren<Component>(true))
-                    if(c is PitStop || c is PitStopStation || c is CashRegisterBase || (c is Collider col && col.isTrigger))Object.DestroyImmediate(c);
-                Locations.CleanControls(copy);
-                ServiceTerminalApi.Api.OwnHoverZones(copy,scope);
-                copy.transform.SetPositionAndRotation(scope.position+axis*bay,scope.rotation);
-                var mark=copy.AddComponent<FluidSelectorCabinet>();
-                mark.Moved=right.Select(x=>x.Cabinet).ToArray(); mark.By=by;
-                var screen=copy.transform.Find(PathFrom(scope,pit.selectedCarText.transform))?.GetComponent<TextMeshPro>();
-                if(!screen)throw new InvalidOperationException("Copied selector has no screen.");
-                foreach(var text in new[]{pit.manualServiceText,pit.locoInRangeText})
+                if(selector)
                 {
-                    if(!text || !text.transform.IsChildOf(scope))continue;
-                    var t=copy.transform.Find(PathFrom(scope,text.transform))?.GetComponent<TextMeshPro>();
-                    if(t)t.text=text==pit.locoInRangeText?"FLUID TANK":"";
+                    tank=ServiceTerminalApi.Api.CreateTankSelector(station,scope.parent,scope.position+axis*bay,scope.rotation);
+                    made.Add(tank.Root);
                 }
                 moved=true;
                 for(int i=0;i<by.Length;i++)Move(right[i].Cabinet,by[i]);
-                copy.SetActive(true);
-                foreach(var spec in copy.GetComponentsInChildren<ControlSpec>(true))
+                foreach(var m in bare)
                 {
-                    if(!spec.gameObject.activeInHierarchy || spec.GetComponent<ControlImplBase>())continue;
-                    ControlsInstantiatorBase.Instance.Spawn(spec);
+                    made.Add(ServiceTerminalApi.Api.AddOutlet(m,Outlet));
+                    Feeds.TakeOwn(m);
                 }
-                var panel=new Panel{Station=station,Root=copy,Screen=screen,Error=pit.errorSound};
-                Panels.Add(station,panel);
-                pit.CarSelected+=()=>Refresh(panel);
-                pit.CarEntered+=()=>Refresh(panel);
-                pit.CarExited+=()=>Refresh(panel);
-                Bind(panel);
-                Refresh(panel);
-                Main.Log("Added fluid selector at "+Locations.Yard(station.transform.position)+(right.Count==0?"":" (moved right: "+string.Join(", ",right.Select((x,i)=>x.Cabinet.name+" "+Vector3.Dot(by[i],axis).ToString("0.00")))+" m)"));
+                var mark=new GameObject("BetterFuelsApi.Row"); mark.transform.SetParent(scope.parent,false);
+                var row=mark.AddComponent<MovedRow>(); row.Moved=right.Select(x=>x.Cabinet).ToArray(); row.By=by;
+                if(tank!=null)Attach(station,tank);
+                Main.Log("Terminals at "+Locations.Yard(station.transform.position)+": "+string.Join(", ",new[]{tank!=null?"added fluid selector":null,bare.Count>0?"own outlet for "+string.Join(", ",bare.Select(m=>m.name)):null}.Where(x=>x!=null))
+                    +(right.Count==0?"":" (moved right: "+string.Join(", ",right.Select((x,i)=>x.Cabinet.name+" "+Vector3.Dot(by[i],axis).ToString("0.00")))+" m)"));
             }
             catch
             {
-                copy.SetActive(false); Object.Destroy(copy);
+                foreach(var go in made)if(go){ go.SetActive(false); Object.Destroy(go); }
+                foreach(var m in bare){ m.resourceHose=null; Feeds.TakeOwn(m); }
                 if(moved)for(int i=0;i<by.Length;i++)Move(right[i].Cabinet,-by[i]);
                 throw;
             }
+        }
+        // Serve a tank selector: fill its screen and follow its knob.
+        static void Attach(PitStopStation station,ServiceTerminalApi.TankSelector tank)
+        {
+            var panel=new Panel{Station=station,Tank=tank}; var pit=station.pitstop;
+            Panels.Add(station,panel);
+            tank.Turned+=by=>Step(panel,by);
+            pit.CarSelected+=()=>Refresh(panel);
+            pit.CarEntered+=()=>Refresh(panel);
+            pit.CarExited+=()=>Refresh(panel);
+            Refresh(panel);
         }
         // Move a cabinet and any hover zones of its controls that live outside it.
         static void Move(Transform scope,Vector3 by)
@@ -239,26 +242,13 @@ namespace BetterFuelsApi
             foreach(var t in outside)t.position+=by;
         }
 
-        static void Bind(Panel p)
+        static void Step(Panel p,int by)
         {
-            var joint=p.Root.GetComponentInChildren<SteppedJoint>(true);
-            if(!joint)return;
-            p.Joint=joint;
-            joint.PositionChanged+=args=>Step(p,args.delta);
-        }
-
-        static void Step(Panel p,float delta)
-        {
-            if(delta==0 || !p.Root)return;
+            if(!p.Tank.Root)return;
             string refuse=p.Tanks.Count<2?(p.Car?"ONE TANK ONLY":"NO VEHICLE")
                 :OilTerminals(p.Station).Any(t=>t.HasBasket)?"PAY OR CANCEL FIRST":null;
-            if(refuse!=null)
-            {
-                if(p.Error)AudioSource.PlayClipAtPoint(p.Error,p.Root.transform.position);
-                if(p.Screen)p.Screen.text=refuse;
-                return;
-            }
-            p.Index=((p.Index+(delta>0?1:-1))%p.Tanks.Count+p.Tanks.Count)%p.Tanks.Count;
+            if(refuse!=null){ p.Tank.Refuse(refuse); return; }
+            p.Index=((p.Index+by)%p.Tanks.Count+p.Tanks.Count)%p.Tanks.Count;
             Show(p);
             Apply(p);
         }
@@ -293,8 +283,7 @@ namespace BetterFuelsApi
 
         static void Show(Panel p)
         {
-            if(!p.Screen)return;
-            p.Screen.text=!p.Car?"NO VEHICLE":p.Tanks.Count==0?SharedTerminal.NoTank.ToUpperInvariant():
+            p.Tank.Text=!p.Car?"NO VEHICLE":p.Tanks.Count==0?SharedTerminal.NoTank.ToUpperInvariant():
                 p.Tanks[p.Index].Label+(p.Tanks.Count>1?"  "+(p.Index+1)+"/"+p.Tanks.Count:"");
         }
 

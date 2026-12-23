@@ -106,9 +106,10 @@ namespace BetterFuelsApi
 
         internal static string HoseId(FuelGroup.FuelType f)=>f.Hose??f.GroupInfo?.Hose;
         const string Cable="electric-charge-cable";
-        // A terminal at this service point with the shared hose (id null) or a named one, or null.
+        // An added cabinet at this service point whose hose has this ID, or null.
         internal static LocoResourceModule HoseAt(PitStopStation station,bool electric,string id)
         {
+            if(id==null)return null;
             var all=station && station.locoResourceModules?station.locoResourceModules.resourceModules:null;
             return all?.FirstOrDefault(m=>
             {
@@ -121,6 +122,12 @@ namespace BetterFuelsApi
         }
         internal static PluggableObject Hose(LocoResourceModule m)=>States.TryGetValue(m,out var s)?s.Hose:m.resourceHose;
         internal static bool HasSpout(LocoResourceModule m)=>(States.TryGetValue(m,out var s)?s.Ray:m.receiverRaycastOrigin) && m.receiverRaycastLength>0;
+        // The terminal has been given a hose of its own, or lost it.
+        internal static void TakeOwn(LocoResourceModule m)
+        {
+            if(!States.TryGetValue(m,out var s))return;   // Seen for the first time on its next update.
+            s.Hose=m.resourceHose; s.FillerCar=null; s.Next=0;
+        }
         // Give the terminal its own equipment back, before it is copied. The feed is applied again on its next update.
         internal static void Reset(LocoResourceModule m)
         {
@@ -164,29 +171,24 @@ namespace BetterFuelsApi
                 // A custom stop's Equipment already says how it connects. Only the vehicle can override that.
                 feed=s.Stop && Api.CarFeed(id,car)==null?FuelFeed.Terminal:Api.GetFuelFeed(id,car);
             }
-            if(feed==FuelFeed.LeverOnly){ Lend(m,s,false,false); return; }
+            // An outlet on a terminal that the game fills with the lever alone, such as oil. It is used while the feed says so,
+            // by vehicles that have a socket for it. The rest, such as steam locomotives, keep to the lever.
+            bool extra=s.Hose && !s.Cabinet && !s.Stop && m.resourceType!=DV.ThingTypes.ResourceType.Fuel && m.resourceType!=DV.ThingTypes.ResourceType.ElectricCharge;
+            if(feed==FuelFeed.LeverOnly || (extra && feed==FuelFeed.Terminal)){ Lend(m,s,false,false); return; }
             if(feed==FuelFeed.Terminal){ Lend(m,s,true,true); return; }
             bool hose=feed==FuelFeed.Hose;
             var plug=s.Hose;
-            // A terminal the game gives no hose, such as oil, can still use the one at the service point.
-            if(hose && !plug)
-            {
-                var from=HoseAt(station,m.resourceType==DV.ThingTypes.ResourceType.ElectricCharge,null);
-                if(from)plug=Hose(from);
-            }
             if(hose?!plug:!s.Ray)
             {
                 Lend(m,s,true,true);
                 if(m.AbsoluteMaxValue<=0)return;
                 if(s.Cabinet)s.Refusal=hose?"NO HOSE HERE":"NO SPOUT HERE";
-                else if(hose)return;   // No hose at this service point, so the lever alone, as the game has it.
+                else if(hose)return;   // No hose of its own (yet), so the lever alone, as the game has it.
                 Main.WarnOnce(id+" needs a "+(hose?"hose":"spout")+", but the "+m.name+" terminal at "+Locations.Yard(m.transform.position)+" has none."+(s.Cabinet?"":" It works as usual."));
                 return;
             }
             bool filler=Filler(m,s,car,feed,plug);
-            // A terminal borrowing the hose still serves vehicles with no socket for it, such as steam locomotives and
-            // their oil, with the lever alone.
-            if(hose && !s.Hose && !s.Found){ Lend(m,s,false,false); return; }
+            if(hose && extra && !s.Found){ Lend(m,s,false,false); return; }
             Lend(m,s,hose,!hose,plug);
             if(m.AbsoluteMaxValue<=0 || filler)return;
             s.Refusal="NO FILLER";

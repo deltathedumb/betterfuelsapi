@@ -216,7 +216,7 @@ class Checks
         Check(Api.GetFuelFeed(bucket.Id,plain)==FuelFeed.LeverOnly,"FuelFeedSetup override used");
         Check(Api.GetFuelFeed(bucket.Id,null)==FuelFeed.Terminal,"a failing override falls back to the terminal");
         var woods=Api.GetGroup("check.woodgroup");
-        Check(Feeds.HoseId(wood)==null && Feeds.HoseId(Api.GetFuel(oil))==null,"new fuels share a hose by default");
+        Check(Feeds.HoseId(wood)==null && Feeds.HoseId(Api.GetFuel(oil))==null,"new fuels have a hose of their own");
         woods.Hose="check.hose";
         Check(Feeds.HoseId(wood)=="check.hose","a group can name its own hose");
         wood.Change(f=>f.Hose="check.other");
@@ -225,7 +225,7 @@ class Checks
         Check(Invalid(()=>piped.Check()) && Invalid(()=>Api.GetGroup("dv.diesel").Hose="check.hose") && Invalid(()=>woods.Hose="bad id!"),"native groups keep their terminal's hose");
         var oils=Api.GetGroup("dv.oil");
         oils.Feed=FuelFeed.Hose;
-        Check(Api.GetFuelFeed("dv.oil",plain)==FuelFeed.Hose,"a native group can be put on the shared hose");
+        Check(Api.GetFuelFeed("dv.oil",plain)==FuelFeed.Hose,"a native group can be given a hose");
         oils.Feed=null;
         Func<string,bool> has=x=>x!=null;
         Check(Feeds.Route(new[]{"oil",null,null},1,has).SequenceEqual(new[]{null,"oil",null}) && Feeds.Route(new[]{null,"diesel",null},0,has).SequenceEqual(new[]{"diesel",null,null})
@@ -404,6 +404,11 @@ class Checks
             Check(Ends(new[]{S,S,S,S,F,S,F},2,3,4,5,7.5,6,8.5),"sand joins the repairs, then a gap, oil and diesel");
             Check(Ends(new[]{S,S,S,S,F,S},2,3,4,5,7.5,6),"the same row without diesel");
             Check(Ends(new[]{S,F,F,A,A},2,3.5,4.5,5.5,6.5) && Ends(new[]{F,F},2,3),"one gap only, and none without services");
+            // Oil getting its own outlet, 0.99 of a metre wide: only what stands to its right moves.
+            var room=FluidSelector.Layout(1,.5f,new[]{1f,2,3,4,5,6,7},new[]{S,S,S,S,F,S,F},new[]{0f,0,0,0,3,0,0});
+            Check(room.Select((by,i)=>i+1+by).Zip(new[]{2f,3,4,5,7.5f,6,11.5f},(a,b)=>Near(a,b)).All(x=>x),"an outlet pushes the fuels after it along");
+            var alone=FluidSelector.Layout(0,0,new[]{1f,2,3},new[]{F,F,F},new[]{0f,3,0});
+            Check(alone.SequenceEqual(new[]{0f,0,3}),"and without the selector nothing else moves");
             Check(Invalid(()=>Api.SetContents(null,"dv.diesel",2)) && Invalid(()=>Api.SetContents(null,"check.fueloil",.5f)) && Invalid(()=>Api.SetContents(null,"dv.coal",.5f,"check.super"))
                 && !Api.SetContents(null,"dv.diesel",.5f) && Api.GetContents(null,"dv.diesel")==null,"tank contents validated");
             Check(Invalid(()=>Api.EnableDraining(new DrainOptions{RatePerSecond=0})) && Invalid(()=>Api.EnableDraining(new DrainOptions{PauseSeconds=-1})),"drain options validated");

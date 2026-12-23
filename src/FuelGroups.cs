@@ -153,7 +153,7 @@ namespace BetterFuelsApi
             public string ForEngine;
             // Hose, Spout, LeverOnly or Terminal. Null asks the group. See FuelFeedSetup.
             public FuelFeed? Feed;
-            // A separate hose for this fuel's terminal, by ID. Null asks the group, which shares one. See FuelGroup.Hose.
+            // Share a hose with another new group's terminal, by giving both the same ID. Null asks the group. See FuelGroup.Hose.
             public string Hose;
             [JsonIgnore] internal string Folder;
             // Null when this vehicle may take the type, otherwise the reason it may not.

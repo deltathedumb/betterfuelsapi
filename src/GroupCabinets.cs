@@ -19,9 +19,9 @@ namespace BetterFuelsApi
     // Each yard that sells one of its grades gets one cabinet for the whole group: a copy of an original terminal,
     // placed at the end of the row away from the register, clear of the diesel pump. It uses the service point's
     // vehicle selector and register and fills the vehicle's own tank for that grade. With two or more grades it
-    // gets a selector knob like the original terminals. FuelFeedSetup decides its equipment. A hose is the one
-    // already at the service point, or a separate one with its own pump if the group names one or there is none to
-    // share. A spout fuel goes to the yard's coal or water tower and shares its spout. Lever-only has neither.
+    // gets a selector knob like the original terminals. FuelFeedSetup decides its equipment. A hose is its own,
+    // with its own pump, unless another cabinet here has the same Hose ID. A spout fuel goes to the yard's coal or
+    // water tower and uses its spout, since a yard has no room for another tower. Lever-only has neither.
     internal static class GroupCabinets
     {
         internal static bool Wanted;
@@ -105,36 +105,20 @@ namespace BetterFuelsApi
         static bool WantsHose(string group,List<FuelType> grades)=>grades.Any(f=>Api.GetFuelFeed(f.Id,null)==FuelFeed.Hose)
             || Api.CarFeeds.Values.SelectMany(d=>d.Values).Any(x=>x.Feed==FuelFeed.Hose && (x.Key==group || grades.Any(f=>f.Id==x.Key)));
 
-        // Connect the terminal to the hose its fuel uses. True when that needed a pump of its own.
+        // Give the terminal the hose its fuel uses: its own, or that of another cabinet here with the same Hose ID. True when
+        // it is its own.
         static bool EquipHose(LocoResourceModule module,PitStopStation station,FuelType first,LayeredAudio sound)
         {
             bool electric=first.Kind=="electric";
             var from=Feeds.HoseAt(station,electric,Feeds.HoseId(first));
-            if(!from){ AddHose(module,electric?ResourceType.ElectricCharge:ResourceType.Fuel,sound); return true; }
-            module.resourceHose=Feeds.Hose(from);
-            module.hoseSocketTag=from.hoseSocketTag;
+            if(from)
+            {
+                module.resourceHose=Feeds.Hose(from);
+                module.hoseSocketTag=from.hoseSocketTag;
+            }
+            else ServiceTerminalApi.Api.AddOutlet(module,electric?"PowerOutlet":"DieselOutlet");
             module.plugConnectionAudioLayered=sound;
-            return false;
-        }
-        // A copy of the game's diesel hose and pump, or the charging cable and its box, on this terminal.
-        static void AddHose(LocoResourceModule module,ResourceType type,LayeredAudio sound)
-        {
-            // A loaded prefab is untouched. Otherwise use a live terminal whose plug hasn't been carried off.
-            var donor=Resources.FindObjectsOfTypeAll<LocoResourceModule>()
-                .Where(m=>m && m!=module && m.resourceType==type && Original(m) && !m.GetComponentInParent<CreatedStop>())
-                .Select(m=>(Module:m,Hose:Feeds.Hose(m))).Where(x=>x.Hose && x.Hose.transform.IsChildOf(x.Module.transform))
-                .OrderBy(x=>x.Module.gameObject.scene.IsValid()?1:0).ThenBy(x=>x.Hose.Socket && x.Hose.Socket.transform.IsChildOf(x.Module.transform)?0:1).FirstOrDefault();
-            if(!donor.Module)throw new InvalidOperationException("No "+type+" terminal with a hose to copy.");
-            var addon=donor.Hose.transform;
-            while(addon.parent!=donor.Module.transform)addon=addon.parent;
-            var hose=Locations.InactiveClone(addon,module.transform);
-            hose.transform.localPosition=donor.Module.transform.InverseTransformPoint(addon.position);
-            hose.transform.localRotation=Quaternion.Inverse(donor.Module.transform.rotation)*addon.rotation;
-            Locations.CleanControls(hose);
-            module.resourceHose=hose.GetComponentInChildren<PluggableObject>(true);
-            module.hoseSocketTag=donor.Module.hoseSocketTag;
-            module.plugConnectionAudioLayered=sound;
-            hose.SetActive(true);
+            return !from;
         }
 
         // Extent of a cabinet along the row. Lamp glare is a metre wide and the hose hangs loose, so neither counts.
