@@ -91,12 +91,39 @@ namespace BetterFuelsApi
             var added=m.GetComponentInParent<GroupCabinet>();
             return added?added.transform:m.transform;
         }
-        // The cabinets on the along side of a point, nearest first, with their distance.
-        static List<(Transform Cabinet,float At,Kind Kind)> RightOf(PitStopStation s,Vector3 origin,Vector3 axis)=>
-            Modules(s).Select(m=>(Cabinet:Cabinet(m),Module:m)).GroupBy(x=>x.Cabinet).Select(g=>g.First())
-                .Select(x=>(x.Cabinet,Vector3.Dot(x.Cabinet.position-origin,axis),x.Module.GetComponentInParent<GroupCabinet>()?Kind.Added:
+        // Whether a cabinet stands in the same line as a point and faces the same way. Other mods can place terminals anywhere.
+        internal static bool InLine(LocoResourceModule m,Transform cabinet,Vector3 origin,Vector3 axis)
+        {
+            var off=Vector3.ProjectOnPlane(cabinet.position-origin,Vector3.up); off-=axis*Vector3.Dot(off,axis);
+            return off.sqrMagnitude<.35f*.35f && (!m.resourceTypeText || Vector3.Dot(m.resourceTypeText.transform.right,axis)>.9f);
+        }
+        internal static bool OwnLayout(PitStopStation s)=>s.GetComponentsInParent<MonoBehaviour>(true).Any(c=>c && c.GetType().FullName=="ServiceTerminalApi.BuiltStop");
+        // A pump or charger box that stands apart from its terminal, or null.
+        internal static Transform LoosePump(LocoResourceModule m)
+        {
+            var hose=Feeds.Hose(m);
+            if(!hose || hose.transform.IsChildOf(m.transform))return null;
+            var t=hose.transform;
+            while(t.parent && !m.transform.IsChildOf(t.parent))t=t.parent;
+            return t.parent?t:null;
+        }
+        // The cabinets in line to the right of a point, nearest first, with their distance, up to the first wide space.
+        // A diesel pump may stand between two of them.
+        static List<(Transform Cabinet,float At,Kind Kind)> RightOf(PitStopStation s,Vector3 origin,Vector3 axis)
+        {
+            var all=Modules(s).Select(m=>(Cabinet:Cabinet(m),Module:m)).GroupBy(x=>x.Cabinet).Select(g=>g.First())
+                .Where(x=>InLine(x.Module,x.Cabinet,origin,axis))
+                .Select(x=>(x.Cabinet,At:Vector3.Dot(x.Cabinet.position-origin,axis),Kind:x.Module.GetComponentInParent<GroupCabinet>()?Kind.Added:
                     Rules.Stock.ContainsValue(x.Module.resourceType) && (!Api.Terminals.SandBesideRepairs || x.Module.resourceType!=ResourceType.Sand) && x.Module.resourceType!=ResourceType.Water?Kind.Fuel:Kind.Service))
-                .Where(x=>x.Item2>.05f).OrderBy(x=>x.Item2).ToList();
+                .Where(x=>x.At>.05f).OrderBy(x=>x.At).ToList();
+            var row=new List<(Transform,float,Kind)>(); float last=0;
+            foreach(var x in all)
+            {
+                if(x.At-last>(row.Count==0?1:1.8f))break;
+                row.Add(x); last=x.At;
+            }
+            return row;
+        }
         // Repairs and water are services, and so is sand when it goes beside them. The rest are fuels. Added cabinets come last.
         internal enum Kind { Service, Fuel, Added }
         // How far each terminal moves right to make this row: the selector's bay, the services, a gap in bays,
@@ -146,9 +173,12 @@ namespace BetterFuelsApi
             if(axis.sqrMagnitude<.5f)throw new InvalidOperationException("The car selector is not upright.");
             // Everything in the row right of the car selector. The register and charger are on its left.
             var right=RightOf(station,scope.position,axis);
-            if(right.Count==0)throw new InvalidOperationException("No lever terminals right of the car selector.");
-            float bay=right[0].At;
-            if(bay<.2f || bay>1)throw new InvalidOperationException("The first terminal is "+bay.ToString("0.00")+" m from the car selector.");
+            // With a free bay beside it, or no terminals there at all, nothing has to make room.
+            if(right.Count>0 && right[0].At>.66f)right.Clear();
+            // A stop built with Service Terminal API is laid out by its player or mod, and its pump is a piece of its own.
+            if(right.Count>0 && OwnLayout(station))throw new InvalidOperationException("No free space beside the car selector. Move the terminals one place to the right.");
+            float bay=right.Count==0?.342f:right[0].At;
+            if(bay<.2f)throw new InvalidOperationException("The first terminal is "+bay.ToString("0.00")+" m from the car selector.");
             var by=Layout(bay,Mathf.Clamp(Api.Terminals.FuelGap,0,3),right.Select(x=>x.At).ToList(),right.Select(x=>x.Kind).ToList()).Select(d=>axis*d).ToArray();
             bool moved=false;
 
@@ -187,7 +217,7 @@ namespace BetterFuelsApi
                 pit.CarExited+=()=>Refresh(panel);
                 Bind(panel);
                 Refresh(panel);
-                Main.Log("Added fluid selector at "+Locations.Yard(station.transform.position)+" (moved right: "+string.Join(", ",right.Select((x,i)=>x.Cabinet.name+" "+Vector3.Dot(by[i],axis).ToString("0.00")))+" m)");
+                Main.Log("Added fluid selector at "+Locations.Yard(station.transform.position)+(right.Count==0?"":" (moved right: "+string.Join(", ",right.Select((x,i)=>x.Cabinet.name+" "+Vector3.Dot(by[i],axis).ToString("0.00")))+" m)"));
             }
             catch
             {

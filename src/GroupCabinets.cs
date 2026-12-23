@@ -177,8 +177,13 @@ namespace BetterFuelsApi
             if(axis.sqrMagnitude<.5f)throw new InvalidOperationException("Template terminal is not upright.");
 
             // The space taken by every terminal in the row, cabinets and pumps included.
-            var row=station.locoResourceModules.resourceModules.Where(m=>m).Select(FluidSelector.Cabinet).Distinct()
+            var row=station.locoResourceModules.resourceModules.Where(m=>m && FluidSelector.InLine(m,FluidSelector.Cabinet(m),scope.position,axis)).Select(FluidSelector.Cabinet).Distinct()
                 .Select(c=>Width(c,scope.position,axis)).ToList();
+            foreach(var pump in station.locoResourceModules.resourceModules.Where(m=>m).Select(FluidSelector.LoosePump).Where(p=>p).Distinct())
+            {
+                var off=Vector3.ProjectOnPlane(pump.position-scope.position,Vector3.up); off-=axis*Vector3.Dot(off,axis);
+                if(off.sqrMagnitude<1)row.Add(Width(pump,scope.position,axis));
+            }
             float lowest=row.Min(x=>x.Lo),highest=row.Max(x=>x.Hi);
             bool left=Vector3.Dot(register.transform.position-scope.position,axis)>(lowest+highest)/2;
 

@@ -21,6 +21,7 @@ Offline checks cover the API logic (83 checks, tests/results.txt). Everything th
 - [ ] Selector knob: hover, turning, label on the terminal screen, spring return, choice kept when the pit re-enters the same car
 - [ ] Shared terminal pricing: no snap-back to the base price, grade price shown and charged
 - [ ] Group cabinets: a new group (e.g. fuel oil) gets one cabinet per yard, at the end of the row clear of the diesel pump, and survives save and load
+- [ ] Service Terminal API stops: grades, knobs and stock work on them, the fluid tank selector uses the free place beside the car selector and moves nothing
 - [ ] Fuel feeds: a new liquid's cabinet fills through the diesel hose, and diesel still fills through it too; a group with its own Hose, or at a yard without diesel, gets a working pump (grab, plug in, fill, unplug, return); a new solid's cabinet stands at the coal tower and fills through its spout; NO FILLER on a vehicle with no socket; FuelFeedSetup and Feed LeverOnly fill with the lever alone
 - [ ] Oil on the diesel hose (BetterFuels): a diesel loco needs the hose for oil as well as diesel, one connection serves both, the oil flow sound plays; steam locos and yards without diesel (IME, IMW, SW) use the lever alone
 - [ ] Vehicle feeds: a CCL car with Feeds LeverOnly fills at the original diesel terminal without the hose, and other vehicles still need it; the hose and spout work normally again for the next vehicle
