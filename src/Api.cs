@@ -29,7 +29,6 @@ namespace BetterFuelsApi
         internal static readonly Dictionary<string,FuelType> Fuels = new Dictionary<string,FuelType>();
         internal static readonly Dictionary<string,Stop> Stops = new Dictionary<string,Stop>();
         internal static readonly Dictionary<string,Func<StopContext,GameObject>> Models = new Dictionary<string,Func<StopContext,GameObject>>();
-        static readonly Dictionary<string,Func<bool>> Checks = new Dictionary<string,Func<bool>>();
         static readonly Dictionary<string,Dictionary<string,TankSpec>> Specs = new Dictionary<string,Dictionary<string,TankSpec>>();
         static readonly ConditionalWeakTable<TrainCar,CarTanks> Cars = new ConditionalWeakTable<TrainCar,CarTanks>();
         internal const string SaveKey="net.pixelateddream.BetterFuelsApi.v1";
@@ -85,7 +84,7 @@ namespace BetterFuelsApi
         }
         public static void RegisterLicense(string id,Func<bool> owned)
         {
-            Rules.Id(id); Checks.Add(id,owned??throw new ArgumentNullException(nameof(owned)));
+            Rules.Id(id); ServiceTerminalApi.Api.RegisterLicense(id,owned);
         }
         public static void RegisterTank(TankSpec spec)
         {
@@ -136,33 +135,10 @@ namespace BetterFuelsApi
             foreach(var x in p.Feeds) RegisterFeed(x);
             foreach(var s in p.Stops) RegisterStop(s,folder);
         }
-        public static bool HasLicense(string key)
-        {
-            try
-            {
-                if (key.StartsWith("custom:")) return Checks.TryGetValue(key.Substring(7),out var test)&&test();
-                var lm=SingletonBehaviour<LicenseManager>.Instance;
-                if (!lm) return false;
-                if (key.StartsWith("general:"))
-                {
-                    var id=key.Substring(8);
-                    foreach (var l in Globals.G.Types.generalLicenses)
-                        if (l && l.id==id) return lm.IsGeneralLicenseAcquired(l);
-                    foreach (var l in Globals.G.Types.generalLicenses)
-                        if (l && l.v1.ToString()==id) return lm.IsGeneralLicenseAcquired(l);
-                }
-                if (key.StartsWith("job:"))
-                {
-                    var id=key.Substring(4);
-                    foreach (var l in Globals.G.Types.jobLicenses)
-                        if (l && l.id==id) return lm.IsJobLicenseAcquired(l);
-                    foreach (var l in Globals.G.Types.jobLicenses)
-                        if (l && l.v1.ToString()==id) return lm.IsJobLicenseAcquired(l);
-                }
-            }
-            catch(Exception ex) { Main.WarnOnce("License "+key+": "+ex.Message); }
-            return false;
-        }
+        // general:ID and job:ID are the game's licenses and those that mods add to it, for example with DV Custom Licenses.
+        public static bool HasLicense(string key)=>ServiceTerminalApi.Api.HasLicense(key);
+        // What to tell a player about a missing license.
+        internal static string Needs(string key)=>key==null?null:"Needs "+ServiceTerminalApi.Api.LicenseName(key);
         public static string MissingLicense(string fuelId)
         {
             if (Rules.Stock.ContainsKey(fuelId)) return null;

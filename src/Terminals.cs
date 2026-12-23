@@ -43,7 +43,7 @@ namespace BetterFuelsApi
         string Lock()
         {
             var key=Api.MissingLicense(SelectedId)??s.Licenses.Missing(Api.HasLicense);
-            return key==null?null:"Requires "+key.Substring(key.IndexOf(':')+1);
+            return Api.Needs(key);
         }
         string Interlock(TrainCar car)
         {

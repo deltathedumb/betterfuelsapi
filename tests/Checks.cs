@@ -363,7 +363,7 @@ class Checks
         shared.StockPriceFactor=1.2f;
         Api.RegisterFuel(shared);
         Check(entry.OnUpdate==null && entry.OnGUI==(Action<UnityModManagerNet.UnityModManager.ModEntry>)DebugPanel.OnGUI && Api.GetFuelGroup("dv.diesel").Single()==shared,"shared grade activates no placement or extra UI");
-        Check(SharedTerminal.Reject(shared.Id,"dv.diesel","dv.diesel",false)=="custom:premium","locked grade rejected");
+        Check(SharedTerminal.Reject(shared.Id,"dv.diesel","dv.diesel",false)=="Needs premium","locked grade rejected, by the name of its license");
         var dieselGroup=Api.GetGroup("dv.diesel");
         Check(Invalid(()=>dieselGroup.StandardName="A NAME FAR TOO LONG FOR IT") && dieselGroup.StandardName==null,"standard name limited to 18 characters");
         dieselGroup.StandardName="DIESEL B7";
@@ -377,7 +377,10 @@ class Checks
         var dieselOnly=Grade("check.dieseloil"); dieselOnly.ForEngine="Diesel";
         var badEngine=Grade("check.badengine"); badEngine.ForEngine="Electric";
         Check(Invalid(()=>Api.RegisterFuel(badEngine)) && dieselOnly.RefuseFor(null)==null,"ForEngine validated, no vehicle refuses nothing");
+        Check(SharedTerminal.Reject(shared.Id,"dv.diesel","dv.diesel",false)?.StartsWith("Needs ")==true,"a locked grade says what it needs");
         Api.RegisterLicense("premium",()=>true);
+        var modded=Grade("check.modded"); modded.Licenses=new LicenseRule{All=new[]{"general:JNR D51"}}; modded.Check();
+        modded.Licenses=new LicenseRule{All=new[]{"general: D51"}}; Check(Invalid(()=>modded.Check()),"licenses from mods can have spaces in their ID, not around it");
         Check(SharedTerminal.Reject(shared.Id,"dv.diesel","dv.diesel",false)==null,"license unlocks grade");
         Check(SharedTerminal.Reject(shared.Id,"dv.coal","dv.coal",false)!=null,"incompatible terminal rejected");
         Check(SharedTerminal.Reject("dv.diesel","dv.diesel","dv.diesel",true)!=null,"pending basket protected");

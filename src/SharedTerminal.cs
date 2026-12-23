@@ -97,7 +97,7 @@ namespace BetterFuelsApi
             if(pending)return "Pay or cancel the current order first";
             var f=id==null?null:Api.GetFuel(id);
             if(id==null || (id!=original && (f?.Group!=group || (f.Dedicated && !f.OfferedAt(yard)))))return "Incompatible fuel group";
-            return Api.MissingLicense(id);
+            return Api.Needs(Api.MissingLicense(id));
         }
         // One message whenever the selected vehicle can't take a grade, on every terminal.
         internal const string NoTank="No compatible tank";

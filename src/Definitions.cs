@@ -20,8 +20,9 @@ namespace BetterFuelsApi
         }
         internal void Check()
         {
+            // Licenses that mods add can have spaces in their ID.
             foreach (var key in All.Concat(Any))
-                if (key == null || !Regex.IsMatch(key,@"^(general|job|custom):[^:\s]+$"))
+                if (key == null || !Regex.IsMatch(key,@"^(general|job|custom):\S(.*\S)?\z"))
                     throw new ArgumentException("Expected general:ID, job:ID or custom:ID");
         }
     }

@@ -326,7 +326,7 @@ Native groups are dv.diesel, dv.coal, dv.water, dv.oil, dv.sand and dv.charge. U
 }
 ```
 
-This requires Hazmat 1 and either steam license. Each new stop also honors the native Manual Service requirement. Fuel and stop rules apply together. Empty lists impose no extra condition. Use the IDs returned by Api.GetServicePointReport(). Extra entries from other mods work when registered with DV's license manager. For an external permission use custom:company.permit and register a C# ownership check. Unknown requirements stay locked. No license is purchased or granted by BetterFuelsApi.
+This requires Hazmat 1 and either steam license. Each new stop also honors the native Manual Service requirement. Fuel and stop rules apply together. Empty lists impose no extra condition. Use the IDs returned by Api.GetServicePointReport(). Licenses that mods add to the game, such as those made with DV Custom Licenses, work the same way: use the Identifier from their license.json, spaces included (`"general:JNR D51"`). The terminal shows the name of the license it needs. For an external permission use custom:company.permit and register a C# ownership check. Unknown requirements stay locked. No license is purchased or granted by BetterFuelsApi.
 
 ### Tanks
 
