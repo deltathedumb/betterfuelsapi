@@ -398,12 +398,15 @@ class Checks
             DrainCheck.Test(stub,Check);
             const FluidSelector.Kind S=FluidSelector.Kind.Service,F=FluidSelector.Kind.Fuel,A=FluidSelector.Kind.Added;
             // Where each terminal ends up, in bays from the car selector. The fluid tank selector takes 1.
-            bool Ends(FluidSelector.Kind[] row,params double[] at)=>FluidSelector.Layout(1,row.Select((x,i)=>i+1f).ToList(),row)
+            bool Ends(FluidSelector.Kind[] row,params double[] at)=>FluidSelector.Layout(1,.5f,row.Select((x,i)=>i+1f).ToList(),row)
                 .Select((by,i)=>Near(i+1+by,at[i])).All(x=>x);
             // The game's row: electrical, mechanical, wheels, body, oil, sand and, at most yards, diesel.
             Check(Ends(new[]{S,S,S,S,F,S,F},2,3,4,5,7.5,6,8.5),"sand joins the repairs, then a gap, oil and diesel");
             Check(Ends(new[]{S,S,S,S,F,S},2,3,4,5,7.5,6),"the same row without diesel");
             Check(Ends(new[]{S,F,F,A,A},2,3.5,4.5,5.5,6.5) && Ends(new[]{F,F},2,3),"one gap only, and none without services");
+            Check(Invalid(()=>Api.SetContents(null,"dv.diesel",2)) && Invalid(()=>Api.SetContents(null,"check.fueloil",.5f)) && Invalid(()=>Api.SetContents(null,"dv.coal",.5f,"check.super"))
+                && !Api.SetContents(null,"dv.diesel",.5f) && Api.GetContents(null,"dv.diesel")==null,"tank contents validated");
+            Check(Invalid(()=>Api.EnableDraining(new DrainOptions{RatePerSecond=0})) && Invalid(()=>Api.EnableDraining(new DrainOptions{PauseSeconds=-1})),"drain options validated");
             stub.UnpatchAll(stub.Id);
         }
         CustomCars030();

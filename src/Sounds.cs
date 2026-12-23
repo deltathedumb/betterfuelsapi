@@ -126,7 +126,7 @@ namespace BetterFuelsApi
                 {
                     var m=__instance;
                     int flow=Flow(m);
-                    bool draining=flow<0 && (m.IsFlowing || Draining.Get(m)!=null);
+                    bool draining=flow<0 && (m.IsFlowing || Draining.Active(m));
                     bool filling=flow>0 && m.IsFlowing;
                     var f=filling||draining?Current(m):null;
                     var reference=f?.Sounds==null?null:filling?f.Sounds.Fill:f.Sounds.Drain;

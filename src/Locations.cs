@@ -104,6 +104,9 @@ namespace BetterFuelsApi
             try
             {
                 var copy=Object.Instantiate(root.gameObject,stage.transform,false);
+                // Sound sources that already ran carry an entity link, and the copy adds its own when it wakes.
+                foreach(var c in copy.GetComponentsInChildren<MonoBehaviour>(true))
+                    if(c && c.GetType().Name=="DVConvertToEntity")Object.DestroyImmediate(c);
                 copy.SetActive(false);
                 copy.transform.SetParent(parent,false);
                 return copy;

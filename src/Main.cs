@@ -140,7 +140,7 @@ namespace BetterFuelsApi
         }
         internal static void EnableDraining()
         {
-            Enable("drain",typeof(Draining.Flow),typeof(Draining.Disconnect),typeof(Draining.Freeze),typeof(Draining.DisplayAfterRefresh),typeof(Draining.Price),typeof(Draining.Reset),typeof(Draining.Checkout),typeof(Draining.Commit));
+            Enable("drain",typeof(Draining.Flow),typeof(Draining.Status));
         }
         internal static void Stations()
         {

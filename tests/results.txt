@@ -106,37 +106,36 @@ PASS a car's rule for one fuel beats its rule for the group, and can be code
 PASS duplicate feed rejected whole
 PASS bad feeds rejected
 PASS lever fills as usual fuel
-PASS reversing takes back the fill fuel
-PASS holding on goes into the tank without letting go fuel
-PASS nothing leaves the tank or costs money before paying fuel
-PASS stops at an empty tank fuel
-PASS forward undoes a drain fuel
-PASS back at zero the order is clean fuel
-PASS and forward fills again fuel
-PASS unpaid drain changes nothing fuel
-PASS paying removes exactly what was shown fuel
-PASS and only once fuel
-PASS leaving the pit cancels the drain fuel
-PASS an empty tank leaves the game's own EMPTY fuel
+PASS reversing takes back the fill and pauses at zero fuel
+PASS holding on empties the tank live fuel
+PASS and never touches the order fuel
+PASS letting go stops it fuel
+PASS forward fills again fuel
+PASS from neutral it starts at once, at the game's own rate fuel
+PASS the rate can be changed fuel
+PASS and draining turned off fuel
+PASS leaving the pit stops it fuel
+PASS it ends at an empty tank fuel
 PASS lever fills as usual oil
-PASS reversing takes back the fill oil
-PASS holding on goes into the tank without letting go oil
-PASS nothing leaves the tank or costs money before paying oil
-PASS stops at an empty tank oil
-PASS forward undoes a drain oil
-PASS back at zero the order is clean oil
-PASS and forward fills again oil
-PASS unpaid drain changes nothing oil
-PASS paying removes exactly what was shown oil
-PASS and only once oil
-PASS leaving the pit cancels the drain oil
-PASS an empty tank leaves the game's own EMPTY oil
+PASS reversing takes back the fill and pauses at zero oil
+PASS holding on empties the tank live oil
+PASS and never touches the order oil
+PASS letting go stops it oil
+PASS forward fills again oil
+PASS from neutral it starts at once, at the game's own rate oil
+PASS the rate can be changed oil
+PASS and draining turned off oil
+PASS leaving the pit stops it oil
+PASS it ends at an empty tank oil
 PASS lever fills as usual water
-PASS reversing takes back the fill water
+PASS reversing takes back the fill and pauses at zero water
 PASS water still stops at zero
+PASS until its group is made drainable
 PASS sand joins the repairs, then a gap, oil and diesel
 PASS the same row without diesel
 PASS one gap only, and none without services
+PASS tank contents validated
+PASS drain options validated
 PASS CCL pack without liveries covers every livery in the mod
 PASS CCL pack keeps livery ids it names
 PASS CCL car id expands to its liveries
@@ -157,4 +156,4 @@ PASS parsed Diesel-Grades.json
 PASS parsed S040-Oil.json
 PASS parsed Stock-Stops.json
 PASS parsed BetterFuels.json
-159 checks passed.
+158 checks passed.

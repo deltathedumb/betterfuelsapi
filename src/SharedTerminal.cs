@@ -255,7 +255,7 @@ namespace BetterFuelsApi
             {
                 foreach(var module in __instance.registerModules)
                 {
-                    if(!(module is LocoResourceModule m) || !Index.TryGetValue(m,out var t) || !t.HasBasket || Draining.Has(m))continue;
+                    if(!(module is LocoResourceModule m) || !Index.TryGetValue(m,out var t) || !t.HasBasket)continue;
                     if(t.Native ? (!t.Dedicated && t.SelectedId==t.DefaultId) : !t.Guarded)continue;
                     bool valid=false;
                     try
@@ -293,8 +293,8 @@ namespace BetterFuelsApi
             {
                 __state=InProgress;
                 InProgress=Api.GetSharedTerminal(__instance);
-                if(!Draining.Has(__instance))EngineSounds.BeforeDelivery(InProgress);
-                if(InProgress?.Guarded!=true || Draining.Has(__instance))return true;
+                EngineSounds.BeforeDelivery(InProgress);
+                if(InProgress?.Guarded!=true)return true;
                 if(!InProgress.authorized)return false;
                 InProgress.authorized=false;
                 saleModule=__instance;saleYard=InProgress.Yard;saleId=InProgress.SelectedId;saleUnits=__instance.GetTotalUnitsInBasket();

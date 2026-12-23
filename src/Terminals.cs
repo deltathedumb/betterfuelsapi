@@ -151,7 +151,7 @@ namespace BetterFuelsApi
                 if(!Registers.TryGetValue(__instance,out var list))return true;
                 foreach(var b in list.ToArray())
                 {
-                    if(!b.m || Draining.Has(b.m))continue;
+                    if(!b.m)continue;
                     bool ok=false;
                     try { ok=b.Checkout(Rows(b.m)); }
                     catch(Exception ex){ Main.WarnOnce(ex.ToString()); }
