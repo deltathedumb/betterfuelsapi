@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <OutputType>Exe</OutputType>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AssemblyName>ServiceAPI</AssemblyName>
+    <StartupObject>Checks</StartupObject>
+    <NoWarn>CS0618;CS0436;CS1701;CS1702;MSB3277</NoWarn>
+    <Managed Condition="'$(Managed)' == ''">$(DVManaged)</Managed>
+    <Umm>$(Managed)/UnityModManager</Umm>
+    <Umm Condition="!Exists('$(Umm)/UnityModManager.dll')">$(Managed)</Umm>
+    <AssemblySearchPaths>{HintPathFromItem};$(Umm);$(Managed);$(AssemblySearchPaths)</AssemblySearchPaths>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/**/*.cs"/>
+    <Compile Include="Checks.cs"/>
+    <Compile Include="DeliveryCheck.cs"/>
+    <Compile Include="DrainCheck.cs"/>
+    <PackageReference Include="Lib.Harmony" Version="2.4.2"/>
+    <Reference Include="UnityModManager;Assembly-CSharp;DV.ThingTypes;DV.Utils;DV.Common;DV.RailTrack;DV.PointSet;BezierCurves;WorldStreamer;net.smkd.vector3d;DV.Simulation;DV.Inventory;DV.Interaction;DV.CabControls.Spec;DV.LayeredAudio;DV.UI;DV.UIFramework;DV.UserManagement;DV.Localization;Unity.TextMeshPro;Newtonsoft.Json;UnityEngine;UnityEngine.CoreModule;UnityEngine.PhysicsModule;UnityEngine.TerrainPhysicsModule;UnityEngine.AssetBundleModule;UnityEngine.AnimationModule;UnityEngine.AudioModule;UnityEngine.ImageConversionModule;UnityEngine.UnityWebRequestModule;UnityEngine.UnityWebRequestAudioModule;UnityEngine.TextRenderingModule;UnityEngine.UI;UnityEngine.UIModule;UnityEngine.IMGUIModule;UnityEngine.InputLegacyModule;UnityEngine.ParticleSystemModule">
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

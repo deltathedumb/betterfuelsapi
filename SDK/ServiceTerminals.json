@@ -1,0 +1,27 @@
+{
+  "Terminals": [
+    {"Id": "example.farm-diesel", "Name": "FARM DIESEL", "Resource": "Fuel", "Section": "fuels", "Price": 9000, "PriceMultiplier": 0.85, "Label": "FARM DIESEL", "Icon": "icon.png"},
+    {"Id": "example.blends", "Name": "DIESEL BLENDS", "Resource": "Fuel", "Section": "fuels", "Price": 18000,
+      "Options": [{"Id": "summer", "Name": "SUMMER DIESEL"}, {"Id": "winter", "Name": "WINTER DIESEL", "PriceMultiplier": 1.2, "Icon": "water"}]}
+  ],
+  "Sets": [
+    {"Id": "example.farm-set", "Name": "FARM SET", "Terminals": ["sand", "oil", "example.farm-diesel"]}
+  ],
+  "Stops": [
+    {
+      "Id": "example.simple", "Name": "SIMPLE STOP",
+      "Track": "PASTE A TRACK NAME", "Distance": 120.5, "Side": "Right",
+      "Terminals": ["repairs", "example.farm-set"]
+    },
+    {
+      "Id": "example.placed", "Name": "HAND-PLACED STOP",
+      "Track": "PASTE A TRACK NAME", "Distance": 240,
+      "Parts": [
+        {"Kind": "LocoSelector", "At": [3.24, 0.2, 1], "Turn": -90},
+        {"Kind": "CashRegister", "At": [3.24, 0.2, 1.65], "Turn": -90},
+        {"Kind": "Group", "Terminals": ["oil", "diesel"], "At": [3.24, 0.2, -4], "Turn": -90},
+        {"Kind": "Outlet", "For": "diesel", "At": [3.24, 0.2, -6], "Turn": -90}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,140 @@
+PASS ten terminals and three sets built in
+PASS sets open up in order
+PASS selector, register and pump are added
+PASS completing twice changes nothing
+PASS an empty stop is a selector and a register
+PASS a pump goes with its terminal
+PASS two terminals for one resource, or an unknown one, refused
+PASS bad stops refused
+PASS bad terminals refused
+PASS bad sets refused
+PASS a stop on the right faces the track
+PASS the register is left of the selector
+PASS terminals stand every 0.342 m, as in the game
+PASS everything is on one line
+PASS the pump stands clear at the end
+PASS a stop on the left faces the track too
+PASS and its row runs the other way
+PASS half a terminal of space between sections only
+PASS the charger box goes left of the register
+PASS the tank selector stands between the loco selector and the terminals
+PASS only with an oil terminal
+PASS left of the register when a group stands in its place
+PASS and gone when no mod uses it
+PASS each terminal has the game's outlet to begin with
+PASS oil can have an outlet of its own, clear of diesel's
+PASS a new outlet goes past one that was placed by hand
+PASS and goes when the terminal no longer has one
+PASS spouts that can't fill it refused
+PASS stops saved by the first builds still load
+PASS towers stand across the track from the cabinets
+PASS on either side
+PASS boxes meet, touch and miss
+PASS turned boxes too
+PASS boxes turn the way parts do
+PASS paving and rails underfoot don't count
+PASS a tower's cells join up into a few boxes
+PASS cabinets keep clear of vehicles
+PASS a tower may reach over a track, not stand on it
+PASS long walls across a track are found
+PASS water and coal towers stand clear of each other and the cabinets, right
+PASS water and coal towers stand clear of each other and the cabinets, left
+PASS towers try the nearest places first
+PASS straight track, and track that only looks curved on paper
+PASS curves are found
+PASS only the track under the plate matters, and track ends are fine
+PASS both rules are on until a developer turns them off
+PASS a moved group stays put and moves nothing else
+PASS its pump follows to its end
+PASS until the pump is moved too
+PASS selector and register go anywhere
+PASS turning places around the trigger
+PASS each difficulty has its cost
+PASS and it can be changed
+PASS back to the default is not stored
+PASS normal prices
+PASS own prices, rounded to $50
+PASS default price is not stored
+PASS half the money back
+PASS building is off until it is switched on
+PASS and on after
+PASS a mod's own terminals, sets and stops
+PASS a bad file adds nothing
+PASS stops can be taken away
+PASS exported data reads back whole
+PASS and stands in exactly the same places
+PASS the C# export
+PASS the grate is there unless a stop says otherwise
+PASS plate, tower model and the stop it replaces survive the export
+PASS and are checked
+PASS the game's row is read whole and stays put, turned -90
+PASS BetterFuels' row is read whole and stays put, turned -90
+PASS   as one group
+PASS the game's row is read whole and stays put, turned 90
+PASS BetterFuels' row is read whole and stays put, turned 90
+PASS   as one group
+PASS the game's row is read whole and stays put, turned 37
+PASS BetterFuels' row is read whole and stays put, turned 37
+PASS   as one group
+PASS spaces and order are kept
+PASS terminals that face elsewhere stand by themselves
+PASS tower names
+PASS a changed stop is remembered as one of the game's
+PASS a player's stop survives the save
+PASS a terminal with options starts on the first
+PASS each option has its name and price
+PASS only the terminal's own options, and only while it stands
+PASS other terminals are as they were
+PASS bad options refused
+PASS no knob without a terminal
+PASS nothing sets a layout but a mod
+PASS without one, no space between groups and no pump across the track, right
+PASS without one, no space between groups and no pump across the track, left
+PASS   and the game's rows keep their order
+PASS a mod's layout orders and spaces them
+PASS   and spaces built stops
+PASS pumps stand across the track and face it, right
+PASS   0.6 m apart and centred on the trigger
+PASS   in the order of their terminals
+PASS pumps stand across the track and face it, left
+PASS   0.6 m apart and centred on the trigger
+PASS   in the order of their terminals
+PASS they slide along together to the nearest free place
+PASS and stay beside the terminals when there is none
+PASS or when the layout has no places for them
+PASS a broken layout falls back to the plain one, 1 of 5
+PASS a broken layout falls back to the plain one, 2 of 5
+PASS a broken layout falls back to the plain one, 3 of 5
+PASS a broken layout falls back to the plain one, 4 of 5
+PASS a broken layout falls back to the plain one, 5 of 5
+PASS and null goes back to it
+PASS license IDs from mods, spaces included
+PASS anything else refused
+PASS all of one list, any of the other
+PASS a terminal can need a license, and says which by name
+PASS and opens when it is bought
+PASS options have licenses of their own
+PASS bad rules refused
+PASS a stop's licenses survive the export
+PASS the game's icons go by the built-in terminals
+PASS icon names are checked
+PASS icon files stay in the mod's folder
+PASS without one, terminals keep the game's
+PASS a group's icon is on its terminals only
+PASS a terminal's own comes before its group's
+PASS and the knob option's before that
+PASS standard fuel has none of its own
+PASS the icon follows the grade on the knob
+PASS and changes with it
+PASS bad icons from code are refused
+PASS the plate shows the whole picture
+PASS every side of it faces out
+PASS the right way up, and not mirrored
+PASS clear parts of a picture show the plate
+PASS one status for stops of either kind
+PASS it won't run beside the mods it replaces
+PASS the game finds nothing of this mod to save with
+PASS the settings file can be written and read
+PASS and one from before the layout moved to mods still reads
+PASS the example file is valid
+139 checks passed.

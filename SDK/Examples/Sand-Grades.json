@@ -1,0 +1,8 @@
+{
+  "Fuels": [
+    {"Id":"demo.sand.fine", "Group":"dv.sand", "Name":"FINE SAND", "Price":1, "StockPriceFactor":0.8, "KgPerUnit":1,
+     "TerminalYards":["SM","CW","OR"], "SandEffect":{"Grip":0.8,"Use":1.2}},
+    {"Id":"demo.sand.silica", "Group":"dv.sand", "Name":"SILICA SAND", "Price":1, "StockPriceFactor":1.4, "KgPerUnit":1,
+     "TerminalYards":["HB","MF","GF"], "SandEffect":{"Grip":1.3,"Use":0.8}}
+  ]
+}

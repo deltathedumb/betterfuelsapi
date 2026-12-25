@@ -8,13 +8,13 @@ if (!$managed) { throw "Pass -Game with your Derail Valley installation folder."
 $env:DVManaged = $managed
 Push-Location $PSScriptRoot
 try {
-    dotnet build BetterFuelsApi.csproj -c Release
+    dotnet build ServiceAPI.csproj -c Release
     if ($LASTEXITCODE -ne 0) { throw "Build failed" }
     $stage = Join-Path $PSScriptRoot ("bin\package-" + [guid]::NewGuid().ToString('N'))
     New-Item -Path $stage -ItemType Directory | Out-Null
-    $runtime = New-Item -ItemType Directory -Path (Join-Path $stage 'BetterFuelsApi')
-    Copy-Item -LiteralPath 'Mod\Info.json', 'Mod\BetterFuelsApi.dll' -Destination $runtime.FullName
-    Compress-Archive -Path (Join-Path $stage 'BetterFuelsApi') -DestinationPath 'BetterFuelsApi-Local-UMM.zip' -Force
-    Write-Output 'Built BetterFuelsApi-Local-UMM.zip'
+    $runtime = New-Item -ItemType Directory -Path (Join-Path $stage 'ServiceAPI')
+    Copy-Item -LiteralPath 'Mod\Info.json', 'Mod\ServiceAPI.dll', 'Mod\README.md' -Destination $runtime.FullName
+    Compress-Archive -Path (Join-Path $stage 'ServiceAPI') -DestinationPath 'ServiceAPI-Local-UMM.zip' -Force
+    Write-Output 'Built ServiceAPI-Local-UMM.zip'
 }
 finally { Pop-Location }
