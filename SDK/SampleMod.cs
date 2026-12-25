@@ -1,4 +1,4 @@
-using BetterFuelsApi;
+using ServiceAPI;
 using UnityEngine;
 using UnityModManagerNet;
 

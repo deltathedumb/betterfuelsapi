@@ -1,11 +1,9 @@
 {
-  "Id": "BetterFuelsApi",
-  "DisplayName": "BetterFuelsApi",
-  "Author": "Pixelated Dream",
+  "Id": "ServiceAPI",
+  "DisplayName": "ServiceAPI",
   "Version": "0.3.0",
+  "Author": "Pixelated Dream",
   "ManagerVersion": "0.27.0",
-  "Requirements": ["ServiceTerminalApi-0.1.0"],
-  "LoadAfter": ["ServiceTerminalApi"],
-  "AssemblyName": "BetterFuelsApi.dll",
-  "EntryMethod": "BetterFuelsApi.Main.Load"
+  "AssemblyName": "ServiceAPI.dll",
+  "EntryMethod": "ServiceAPI.Main.Load"
 }

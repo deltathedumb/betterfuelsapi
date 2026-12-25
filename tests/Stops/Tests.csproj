@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <OutputType>Exe</OutputType>
+    <LangVersion>9.0</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AssemblyName>Tests</AssemblyName>
+    <NoWarn>CS0436;CS1701;CS1702;MSB3277</NoWarn>
+    <Managed Condition="'$(Managed)' == ''">$(DVManaged)</Managed>
+    <AssemblySearchPaths>{HintPathFromItem};$(Managed)/UnityModManager;$(Managed);$(AssemblySearchPaths)</AssemblySearchPaths>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Tests.cs"/>
+    <Reference Include="ServiceAPI"><HintPath>../../Mod/ServiceAPI.dll</HintPath></Reference>
+    <Reference Include="0Harmony;UnityModManager;Assembly-CSharp;DV.ThingTypes;DV.Utils;DV.Common;DV.RailTrack;DV.PointSet;DV.Inventory;DV.UI;DV.UIFramework;Newtonsoft.Json;Newtonsoft.Json.UnityConverters;WorldStreamer;net.smkd.vector3d;UnityEngine;UnityEngine.CoreModule;UnityEngine.PhysicsModule"/>
+  </ItemGroup>
+</Project>

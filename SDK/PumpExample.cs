@@ -1,11 +1,11 @@
 using UnityEngine;
-using BetterFuelsApi;
+using ServiceAPI;
 
 namespace CustomFuelExample
 {
     public static class PumpExample
     {
-        public static void Register() => Api.RegisterModel("betterfuelsapi.pump",Pump);
+        public static void Register() => Api.RegisterModel("example.pump",Pump);
         internal static GameObject Pump(StopContext c)
         {
             var model=new GameObject("Oil meter");

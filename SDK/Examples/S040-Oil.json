@@ -27,7 +27,7 @@
     {
       "Id":"pd.hb.oil", "Fuel":"pd.bunker", "Yard":"HB", "Template":"Oil",
       "Offset":[0,0,18], "Yaw":0, "Rate":12,
-      "Equipment":"platform", "Factory":"betterfuelsapi.pump", "ModelOffset":[-3,0,0], "FlowObject":"Flow"
+      "Equipment":"platform", "Factory":"example.pump", "ModelOffset":[-3,0,0], "FlowObject":"Flow"
     },
     {
       "Id":"pd.hb.plus", "Fuel":"pd.bunkerPlus", "Yard":"HB", "Template":"Fuel",

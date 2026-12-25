@@ -1,11 +1,11 @@
-# BetterFuelsApi creator guide
+# Fuels: guide for modders
 
 ## Register from your mod
 
-Add BetterFuelsApi to your UMM dependencies. It brings in Service Terminal API 0.1.0, which your players need too. Use that mod to build new service stops on tracks. Register your content on the Unity main thread after the API loads and before the world loads. Installing the runtime alone attaches no game hooks. The runtime has no player settings, hotkeys, content directory or placement editor. The only automatic JSON loading is for Custom Car Loader car mods (see below).
+Add ServiceAPI to your UMM dependencies. To put new service stops on tracks, see [STOPS.md](STOPS.md). Register your content on the Unity main thread after the API loads and before the world loads. Until a mod registers a fuel, the game's fuels are left alone. The only JSON loaded by itself is BetterFuels.json from Custom Car Loader car mods (see below) and ServiceTerminals.json with service stops.
 
 ```json
-"Requirements": ["BetterFuelsApi-0.3.0"]
+"Requirements": ["ServiceAPI-0.3.0"]
 ```
 
 Call the C# methods directly as shown in SampleMod.cs or explicitly pass your mod's definitions as a JSON string. The following example goes inside the dependent mod's Load method. Include PumpExample.cs in that project to provide the model factory. Place your edited S040-Oil.json next to your own mod DLL.
@@ -13,7 +13,7 @@ Call the C# methods directly as shown in SampleMod.cs or explicitly pass your mo
 ```csharp
 CustomFuelExample.PumpExample.Register();
 string file = System.IO.Path.Combine(mod.Path, "S040-Oil.json");
-BetterFuelsApi.Api.RegisterDefinitions(System.IO.File.ReadAllText(file), mod.Path);
+ServiceAPI.Api.RegisterDefinitions(System.IO.File.ReadAllText(file), mod.Path);
 ```
 
 The caller controls the file path and whether JSON is used at all. The second argument is required when a definition references an AssetBundle. Register model factories before their stops. Use the real livery ID and check the example coordinates in a sandbox. The SDK does not ship a vehicle or a prefab bundle.
@@ -22,7 +22,7 @@ For debugging, call Api.GetServicePointReport() once from a loaded world to obta
 
 ## Custom Car Loader cars (0.3.0)
 
-A Custom Car Loader (CCL) car mod is usually only a ccl_bundle with no code, so it cannot call the API. Put a file named BetterFuels.json in the car mod's folder, next to ccl_bundle, and add BetterFuelsApi to the car mod's Info.json requirements. When CCL is installed, BetterFuelsApi loads that file once CCL has loaded the mod's cars. Nothing is scanned when CCL is not installed. Other mods should keep calling Api.RegisterDefinitions.
+A Custom Car Loader (CCL) car mod is usually only a ccl_bundle with no code, so it cannot call the API. Put a file named BetterFuels.json in the car mod's folder, next to ccl_bundle, and add ServiceAPI to the car mod's Info.json requirements. When CCL is installed, ServiceAPI loads that file once CCL has loaded the mod's cars. Nothing is scanned when CCL is not installed. Other mods should keep calling Api.RegisterDefinitions.
 
 The file uses the normal definition format below, with two additions for Liveries in Tanks, Engines, Burners and Feeds:
 
@@ -66,7 +66,7 @@ Core structure is fixed. A group's Id, Kind and Slot never change, and a type's 
 
 Everything else can be changed by any mod at any time:
 
-- Group settings, validated on assignment: DisplayName, DefaultUnit, ReferenceMJ (standard energy per unit), CabinetTemplate, EngineSoundPorts, PitchPerQuality, VolumePerQuality and Drainable. The built-in groups are changeable too, for example `Api.GetGroup("dv.diesel").PitchPerQuality=.6f;`.
+- Group settings, validated on assignment: DisplayName, DefaultUnit, ReferenceMJ (standard energy per unit), CabinetTemplate, EngineSoundPorts, PitchPerQuality, VolumePerQuality, Icon and Drainable. The built-in groups are changeable too, for example `Api.GetGroup("dv.diesel").PitchPerQuality=.6f;`.
 - Group hooks, overridden in a subclass of CustomGroup: Quote (unit price from the terminal's standard price), Quality, EngineSoundEffect, Label (terminal text), Sells (which yards stock a type) and Validate (extra rules; return a reason to refuse a type). Register the subclass with Api.RegisterFuelGroup before its fuels.
 - Type fields: everything in the table below except the core four. Before registration set them directly. Afterwards call `fuel.Change(f => { f.Price = 4; f.TerminalYards = new[]{"HB"}; })`: the result is validated as at registration, rolled back on failure, and announced through Api.FuelChanged.
 - Type hooks, overridden in a subclass of FuelType for one fuel: Quote, Quality, EngineSoundEffect and Label. By default they ask the group.
@@ -105,6 +105,7 @@ In JSON a Groups array declares new groups: `{"Id":"example.fueloil","Kind":"com
 | AirKgPerUnit | Air requirement in kg per unit. Zero disables the air limit in the generic burner. |
 | PowerRatio | Diesel output multiplier at a corresponding consumption cost, capped by the engine. Default 1. |
 | Licenses | Optional purchase rules |
+| Icon | Icon on top of the terminal while the fuel is selected: a game icon, a .png or .jpg in the asset folder, or a registered ID. Without one, the group's Icon. See [STOPS.md](STOPS.md#the-icon-on-top). |
 
 The example grades use fictional game balancing. For the S040 example the useful heat per litre is 35 × 0.86 × 0.78 = 23.478 MJ for standard oil and 39 × 0.95 × 0.78 = 28.899 MJ for premium. At 1,100 kW this works out to about 169 and 137 L/h respectively. At maximum flow with enough air, the burner can deliver about 1,409 and 2,200 kW. The second figure is capped by the appliance. Boiler and drivetrain limits still apply.
 
@@ -143,7 +144,7 @@ Api.EnableDraining();
 - Draining is opt-in. The game stops a reversed lever once the order is back to nothing. With draining enabled, holding it there empties the tank live for as long as it is held. Nothing is ordered, paid or refunded. EnableDraining takes DrainOptions (Enabled, RatePerSecond, PauseSeconds) and can be called again to change them. FuelGroup.Drainable turns it on or off for a group; water and sand are off by default. The UMM log records each drain, and why a reversed lever did nothing. A drain uses physical units. When Api.IsDraining is true, custom resource consumption patches should skip energy or service-life conversions.
 - The knob also works with no vehicle in the pit: the label follows it, and the price appears when a vehicle arrives. A choice made that way, or for one vehicle, is kept for the next vehicle only if it can take it. When the knob cannot move, the reason stays on the status line for four seconds and the UMM log lists the choices it tried.
 - FuelGroup.StandardName relabels a native group's standard resource on its terminals, for example "DIESEL B7". SteamStandardName replaces it while a steam locomotive (Api.IsSteam: a car with a Firebox) is selected, for example "STEAM CYLINDER OIL". FuelType.ForEngine ("Steam", "Diesel" or null) limits a grade to one kind of locomotive; FuelType.RefuseFor(car) gives the reason, and the knob, checkout and the debug panel all apply it.
-- Once a mod registers a fluid circuit, each service point with an oil terminal gets a tank selector from Service Terminal API, one bay right of the car selector, and the terminals make room. Stops built with that mod have it as a part of their own. Api.Terminals.FluidSelector turns it off, SandBesideRepairs brings sand in beside the repairs and FuelGap leaves space before the fuels. PumpsAcross puts the diesel pump and the outlets of other fuels across the track, PumpGap metres apart, at every yard with room for them. Yards are laid out when the player comes within 150 m.
+- Once a mod registers a fluid circuit, each service point with an oil terminal gets a tank selector, one bay right of the car selector, and the terminals make room. Stops built with the comms radio or from a definition have it as a part of their own. Api.Terminals.FluidSelector turns it off. Nothing else in the row changes unless a mod sets Api.StopLayout, which can reorder and space the terminals and place the pumps: see Layout in [STOPS.md](STOPS.md). Yards are laid out when the player comes within 150 m.
 - Shared group and circuit support remains available. The API provides registration and checkout. Native blend behavior belongs to the consuming mod. SharedTerminal.Native indicates a native resource route. Use separate terminal IDs for the two destinations of a dual-purpose oil.
 
 ### New groups get their own cabinet (0.3.0)
@@ -326,7 +327,7 @@ Native groups are dv.diesel, dv.coal, dv.water, dv.oil, dv.sand and dv.charge. U
 }
 ```
 
-This requires Hazmat 1 and either steam license. Each new stop also honors the native Manual Service requirement. Fuel and stop rules apply together. Empty lists impose no extra condition. Use the IDs returned by Api.GetServicePointReport(). Licenses that mods add to the game, such as those made with DV Custom Licenses, work the same way: use the Identifier from their license.json, spaces included (`"general:JNR D51"`). The terminal shows the name of the license it needs. For an external permission use custom:company.permit and register a C# ownership check. Unknown requirements stay locked. No license is purchased or granted by BetterFuelsApi.
+This requires Hazmat 1 and either steam license. Each new stop also honors the native Manual Service requirement. Fuel and stop rules apply together. Empty lists impose no extra condition. Use the IDs returned by Api.GetServicePointReport(). Licenses that mods add to the game, such as those made with DV Custom Licenses, work the same way: use the Identifier from their license.json, spaces included (`"general:JNR D51"`). The terminal shows the name of the license it needs. For an external permission use custom:company.permit and register a C# ownership check. Unknown requirements stay locked. No license is purchased or granted by ServiceAPI.
 
 ### Tanks
 
@@ -348,6 +349,7 @@ A custom Fuel ID can use any Template. The template controls the original receiv
 - Id, Fuel and exactly one of Absolute or Offset are required. Enabled defaults to true. Template defaults to Oil. KeepOtherModules defaults to false. Set it to true to keep other services on the new copy. The target slot alone gets the custom rules.
 - Absolute is one world XYZ position in metres, independent of origin shifts. Yaw is absolute in degrees. Offset is a local XYZ displacement from each matching source's PitStop trigger pivot, with a relative Yaw. An unfiltered offset can create many stops.
 - Yard restricts the donor to the nearest station's YardID. SourceContains filters the donor hierarchy path. SourceNear and SourceRadius select a donor near an absolute XYZ with default radius 30 m. An absolute stop uses the first eligible loaded template. A relative stop streams with its parent.
+- Icon changes the icon on top of the terminal. Without one, the fuel's is used.
 - Rate is units per second. Zero uses DV's 15 percent of capacity per second. Price overrides the fuel or native price. PriceMultiplier scales that result. Licenses applies to the new target slot.
 - Equipment can be stock, platform, ray or plug. Stock preserves original hardware. Platform relies on the native vehicle selection and trigger. Ray and plug use a model with the appropriate attachment below. The green selector, valve, indicators, register and receipt flow remain native.
 - Hide is an array of exact child paths relative to the cloned station root from Api.GetServicePointReport(). Use it to hide leftover scenery or disconnected tower meshes. Do not hide control components, supporting parents or trigger colliders. Some layouts share building meshes with the donor. Inspect the clone before release.
@@ -355,9 +357,9 @@ A custom Fuel ID can use any Template. The template controls the original receiv
 
 ### Models
 
-Use Factory with a registered C# key, or Bundle and Prefab together. The SDK example factory betterfuelsapi.pump uses a scripted column, delivery arm, Flow indicator and Outlet transform. ModelOffset and ModelRotation are local XYZ and Euler angles relative to the trigger pivot. Scale is uniform. FlowObject is a path relative to the model root, activated while filling. A C# factory may register other animations through Terminal.FillStarted, FillStopped, DrainStarted and DrainStopped.
+Use Factory with a registered C# key, or Bundle and Prefab together. The SDK example factory example.pump uses a scripted column, delivery arm, Flow indicator and Outlet transform. ModelOffset and ModelRotation are local XYZ and Euler angles relative to the trigger pivot. Scale is uniform. FlowObject is a path relative to the model root, activated while filling. A C# factory may register other animations through Terminal.FillStarted, FillStopped, DrainStarted and DrainStopped.
 
-1. Build the model at metre scale in a Unity version compatible with the game. Use shaders supported by DV. Put an empty transform at the spout pointing local positive Z toward the receiver. Build a Windows x64 AssetBundle. The source kit includes SDK/BuildBetterFuelsApiBundle.cs for the Editor folder.
+1. Build the model at metre scale in a Unity version compatible with the game. Use shaders supported by DV. Put an empty transform at the spout pointing local positive Z toward the receiver. Build a Windows x64 AssetBundle. The source kit includes SDK/BuildServiceAPIBundle.cs for the Editor folder.
 2. Put the bundle under the asset directory passed by your mod. Set Bundle to the relative filename and Prefab to the asset name returned by Unity, including the assets/ path. The example uses pellets.bundle and assets/pellets/tower.prefab. No model bundle is included.
 3. For ray use RayOrigin and RayLength. The outlet uses DV's native laser target layer, LocoResourceReceiver tag and matching template ResourceType. Set the car's receiver accordingly. For plug provide a fully configured DV PluggableObject, matching PlugSocket and SocketTag. A mesh alone has no grabbing or rope behavior. Use a C# factory to assemble game-specific components when importing a plain prefab.
 4. For a custom action, build the model below context.Mount and assign context.Interlock. Return null to allow flow or a short status message to block it. This is evaluated for the selected car and at checkout. Keep it quick and free of side effects.
@@ -374,10 +376,10 @@ CoalProfile retunes the native coal heat yield against B99's 32 MJ/kg baseline. 
 
 ### C# integration
 
-Reference BetterFuelsApi.dll, the B99 game assemblies and Unity Mod Manager. Add "Requirements": ["BetterFuelsApi-0.3.0"] to the dependent mod's Info.json. Use namespace BetterFuelsApi and register on the Unity main thread before the world loads. The source kit includes a compile-checked SampleMod.cs.
+Reference ServiceAPI.dll, the B99 game assemblies and Unity Mod Manager. Add "Requirements": ["ServiceAPI-0.3.0"] to the dependent mod's Info.json. Use namespace ServiceAPI and register on the Unity main thread before the world loads. The source kit includes a compile-checked SampleMod.cs.
 
 - Api.RegisterFuel, RegisterTank, RegisterStop, RegisterEngine and RegisterBurner accept the same definitions as JSON. Register once. Api.RegisterStop accepts an optional asset directory.
-- Api.RegisterModel(id, factory) creates equipment. Api.StopCreated receives the final context. Api.Delivered reports successful custom deliveries. Api.RegisterLicense(id, predicate) takes the bare ID without custom:.
+- Api.RegisterModel(id, factory) creates equipment. Api.StopCreated receives the final context. Api.Delivered reports successful custom deliveries. Api.RegisterLicense(id, predicate, name) takes the bare ID without custom:, and optionally the name to show.
 - Api.GetTank(car, id) returns a configured tank or null. Api.AttachTank(car, id, capacity, initial) supports runtime vehicles. Api.Consume returns the amount actually withdrawn. Tank exposes Amount, Free, Capacity, EnergyMJ and MassKg. Api.StockEnergyMJ supports dv.diesel and dv.coal.
 - Use one Burner per custom chamber. Step(tank, seconds, chamberC, airKgPerSecond, maxFeedPerSecond, requestedKW, applianceEfficiency) consumes fuel and returns Units, ChemicalMJ, UsefulMJ, WasteMJ, PowerKW and AirKg. Call once per simulation tick. Avoid adding a second automatic burner for the same demand.
 - Api.GetBurner(car) exposes Demand, SelectedFuel, ActiveFuel, Last, Ignite and Stop. Set SelectedFuel to a listed grade or null for priority order. A configured DemandPort takes precedence over Demand. Electric and inert tanks can be consumed directly by independent controllers.

@@ -1,47 +1,137 @@
-# BetterFuelsApi 0.3.0 • developer SDK
+# ServiceAPI 0.3.0
 
-Targeted at Derail Valley Build 99, .NET Framework 4.8 and Unity Mod Manager. The runtime consists of Info.json and BetterFuelsApi.dll. It requires Service Terminal API 0.1.0. Only install the UMM archive in the game. Keep the SDK in your development workspace.
+One mod for everything at Derail Valley's service points. It lets other mods add fuels, tanks, grades and terminals, and it lets players build their own service stops with the comms radio.
 
-Reference Mod/BetterFuelsApi.dll with Copy Local disabled. Read SDK/CREATOR.md for registration and asset conventions. The SDK includes SampleMod.cs, PumpExample.cs, BuildBetterFuelsApiBundle.cs and six JSON examples. The Unity Editor script belongs in Assets/Editor. Only a dependent mod can register definitions, or a Custom Car Loader car mod through its BetterFuels.json. No content is loaded from the API's own directory.
+ServiceAPI replaces **BetterFuelsApi** and **Service Terminal API**. Built for B99. This version has not been tested in game yet.
+
+## Install
+
+1. Close the game and back up your save.
+2. Remove the `BetterFuelsApi` and `ServiceTerminalApi` folders from `Mods` if you have them. ServiceAPI refuses to load beside either one, and the log says so.
+3. Install ServiceAPI with Unity Mod Manager, then the mods that need it.
+
+By itself ServiceAPI adds only its settings page (Ctrl+F10). Building stops with the radio is off until you turn it on there.
+
+Saves carry over. Tanks, grades and stops you built under the old mods are read from the same place in the save.
+
+## Building with the comms radio
+
+Turn on "Build service stops with the comms radio" on the settings page (Ctrl+F10). It is off by default. Then pick SERVICE STOPS on the radio. The arrows or scroll wheel step through a list, and pressing picks.
+
+1. Aim at a track and press. This builds the pit trigger, marked by the striped plate with the steel grate, with a loco selector and a cash register on the side of the track you aimed at. The arrows on the plate show where to stop.
+2. Pick terminals to add. Each has its own price. Sets such as ALL REPAIRS add several at once as their own group.
+3. Aim at your stop and press to change it later:
+
+| Menu | What it does |
+| --- | --- |
+| Add a terminal | Adds to the group you aimed at. "Start a new group" makes the next one stand apart |
+| Move parts | Aim at parts and press to pick as many as you like, or pick all. Then **carry** them (aim where they go, turn them with the arrows and press) or **transform** them (set the exact distance along and from the track, height and turn, in steps of 1 cm to 1 m) |
+| Change the order | Moves a terminal left or right |
+| Move the pit trigger | Moves it to another spot on a track. Nothing else moves |
+| Remove a terminal | Gives back part of what you paid |
+| Scrap the stop | Removes all of it, with the same refund |
+
+Only the pit trigger is fixed to a track. New terminals line up in a row by themselves until you move them, each fuel pump beside the terminals. Coal and water towers start across the track, on the nearest free place. A mod can choose another layout: BetterFuels leaves a space between repairs and fuels and puts the pumps across the track. Everything works wherever it stands, as long as the vehicle is on the trigger and the hose reaches.
+
+Parts have no collision while you carry or transform them. Press while aiming at the sky to put them back.
+
+### Where you can build
+
+- Stops go on straight track only, away from switches, turntables and track ends.
+- Parts and the plate have to keep clear of tracks, buildings, other models and each other. The radio says what is wrong, and the mod's log names the object. Only models with collision can be found.
+
+Both rules can be turned off under "Developer controls" on the settings page. Stops that already stand are left alone, and stops added by mods are never refused.
+
+### Stops that are already in the world
+
+Aim at one of the game's own service stops, or a stop from another mod, and press to edit it the same way. You can move its parts, add terminals it doesn't have, take some away or move its pit trigger. Nothing is replaced until you change something, and "Put it back" in its menu undoes everything and returns your money by the same refund as scrapping. What came with the stop costs nothing to move and gives nothing back when removed.
+
+This can be turned off on the settings page.
+
+Your stops and changes are stored in the save.
+
+### Cost and difficulty
+
+Every difficulty has its own cost: not allowed, free, cheap (50%), normal or expensive (200%). Comfort starts at cheap, Standard at normal and Realistic at expensive. The game's own difficulties keep these. For a difficulty of your own, set it on the game's difficulty screen under "Building service stops". Prices and the refund are on the settings page.
+
+## For modders
+
+| Guide | What it covers |
+| --- | --- |
+| [SDK/CREATOR.md](SDK/CREATOR.md) | Fuels, grades, tanks, engines, burners, engine sound and effects, Custom Car Loader cars |
+| [SDK/STOPS.md](SDK/STOPS.md) | Service stops, terminals, knobs, hoses and towers, licenses, icons |
+
+Add `"Requirements": ["ServiceAPI-0.3.0"]` to your mod's Info.json, reference `ServiceAPI.dll` with Copy Local off, and use the namespace `ServiceAPI`. Everything is on one class, `ServiceAPI.Api`. The SDK has two C# samples, JSON examples, an example icon and a Unity Editor script for bundles.
+
+### Moving from the old mods
+
+- Change the requirement to `ServiceAPI-0.3.0`, the reference to `ServiceAPI.dll` and `using BetterFuelsApi;` to `using ServiceAPI;`. Mods built against BetterFuelsApi 0.2.x have to be rebuilt.
+- Names from BetterFuelsApi are unchanged, and so are `BetterFuels.json` in car mods, `ServiceTerminals.json`, and all fuel and stop IDs.
+- These names from Service Terminal API are different, because fuel groups already had them:
+
+| Service Terminal API | ServiceAPI |
+| --- | --- |
+| `Api.Terminals`, `Api.Stops` | `Api.TerminalDefs`, `Api.StopDefs` |
+| `Api.Groups`, `Api.GetGroup`, `Api.RegisterGroup` | `Api.TerminalSets`, `Api.GetTerminalSet`, `Api.RegisterTerminalSet` |
+| `TerminalGroupDef`, `Pack` | `TerminalSetDef`, `StopPack` |
+| `Api.RegisterPack` | `Api.RegisterStops` |
+| `Api.GetStatus` | `Api.GetStopStatus`, for stops of either kind |
+| `"Groups"` in ServiceTerminals.json | `"Sets"` |
 
 ## Changes in 0.3.0
 
-Grades with TerminalYards no longer get a cabinet each. They share the original terminal and hose. A selector knob, made by Service Terminal API from the service point's own vehicle selector, is added directly to the right of the terminal's lever pivot block. It steps through the standard resource and the grades offered at that yard. The 0.2.4 row layout is gone, so nothing at the service point moves for a grade. Api.RegisterStock lets one mod limit yard grades to a stock it manages. A fuel in a new group (not dv.*) with TerminalYards gets one cabinet per group at those yards, beside the original terminals, with a knob when the group has several grades. Engine sound follows the fuel: automatic from its energy, or set per fuel with Fuel.EngineSound. A fuel can also bring its own fill and drain sounds (Fuel.Sounds, Api.RegisterSound). Fuels now change how engines run: power, fuel use, engine wear, engine heat, starting and emissions on every native diesel, and heat per kg, smoke and emissions on steam. Values are automatic from the fuel's energy, set per group, or given per fuel with Effects (Api.GetEngineEffects, Api.SetAutomaticEngineEffects). Custom Car Loader car mods can ship a BetterFuels.json next to their ccl_bundle; it is loaded automatically when CCL is installed, and tanks, engines and burners without Liveries cover every livery in that mod. Holding a terminal lever in reverse past an empty order now drains the tank live, with nothing to confirm or pay; DrainOptions sets the rate and the pause at zero. Api.SetContents and GetContents set and read a vehicle's own tanks without affecting fees. Api.Terminals chooses the fluid tank selector and the order of the row. The FUEL DRAIN radio mode and Api.EnableRadioDrain from 0.2.4 are removed. A debug panel (turned on in the BetterFuelsApi entry of the UMM window, then shown in game while Alt is held, with a Lock open option that keeps it on screen) fills, drain and set the tanks of the player's car or any car of its train with any grade, show the engine's current fuel and effects, switch automatic effects and sounds, and empty or fill yard stock when the stock provider registers a setter (RegisterStock's optional third argument). FuelGroup.StandardName relabels a native group's standard resource on its terminal, and SteamStandardName relabels it for steam locomotives (Api.IsSteam). FuelType.ForEngine limits a grade to steam or diesel locomotives. Knobs now work with no vehicle in the pit and show why they could not move. Every fuel, coal, water, oil, sand and charging terminal shows NO COMPATIBLE TANK when the vehicle can't take its resource or grade; repair terminals keep the game's INCOMPATIBLE. Service points with an oil terminal get a fluid tank selector between the car selector and the lever terminals once a fluid circuit is registered (RegisterFluidCircuit takes an optional display name). It takes the bay right of the car selector, and every terminal from there on moves one bay right. The oil terminal then offers only the grades for the chosen tank. Fuels in a new group now need a hose, or a spout for solids, unless FuelFeedSetup or Feed says otherwise; their cabinets share the diesel hose already at the service point (Hose names a separate one, with its own pump), or stand at the coal or water tower. Vehicles can override this per livery with Api.RegisterFeed or Feeds in BetterFuels.json, native terminals included. Api.FillingGrade tells grade-tracking mods which grade a debug fill puts into a native container. Every fuel now belongs to a FuelGroup (DieselGroup, CoalGroup, OilGroup, ChargeGroup, WaterGroup, SandGroup or a CustomGroup) and is a FuelGroup.FuelType; Fuel remains as the older name. Ids, groups, kinds and circuits are fixed once registered. Group settings, FuelType.Change and virtual hooks on groups and types let mods change prices, quality, sounds, labels, yards and validation. Builds previously numbered 0.3.0, 0.4.0 and 0.4.1 are now patches 0.2.2, 0.2.3 and 0.2.4, and the planned 0.5.0 is part of this release. Upgrade 0.2.4 in place. These changes compile against B99 but have not yet been tested in game.
+**One mod**
+- BetterFuelsApi and Service Terminal API are now ServiceAPI, with one settings page.
+- The icon on top of a terminal can be changed: for a terminal, a knob option, a fuel, a fuel group or a fixed stop, or from code.
 
-## Changes in 0.2.4
+**Terminals**
+- Grades with TerminalYards share the original terminal and hose, with a selector knob to the right of the lever. The cabinets and row layout of 0.2.4 are gone.
+- A fuel in a new group gets one cabinet per group at its yards, with its own hose, or at the coal or water tower. FuelFeedSetup, Feed and Hose change that, and vehicles have the last word through Api.RegisterFeed or Feeds.
+- Service points with an oil terminal get a tank selector once a fluid circuit is registered. Terminals otherwise stay where the game has them. Api.StopLayout lets a mod put them in another order, space them and place the pumps, at the game's service points and at built stops.
+- Api.RegisterStock limits yard grades to a stock.
+- StandardName and SteamStandardName name the standard resource. ForEngine limits a grade to steam or diesel locomotives.
+- Every fuel terminal shows NO COMPATIBLE TANK for a vehicle that can't take its resource or grade.
 
-Call Api.EnableRadioDrain() to add a FUEL DRAIN comms radio mode. Hold the trigger to drain the selected locomotive's tank. Dedicated cabinets now extend the native row at its own spacing, alternating between both ends. The register, hose gear and readouts beyond an end move out one bay per added cabinet. Track scenery such as the striped grate does not move. Upgrade 0.2.3 in place. These changes compile against B99 but have not yet been tested in game.
+**Fuels and engines**
+- Every fuel belongs to a FuelGroup. Group settings, FuelType.Change and virtual hooks change prices, quality, sounds, labels, yards and validation.
+- Fuels change engine power, fuel use, wear, heat, starting and emissions on diesels, and heat, smoke and emissions on steam. They also change the engine sound, and can bring their own fill and drain sounds.
+- Holding a terminal lever in reverse past an empty order drains the tank. The FUEL DRAIN radio mode and Api.EnableRadioDrain from 0.2.4 are removed.
+- Api.SetContents and GetContents set and read a vehicle's own tanks without affecting fees.
+- Custom Car Loader car mods can ship a BetterFuels.json.
 
-## Changes in 0.2.3
+**Service stops**
+- Players can build stops on tracks with the comms radio, and edit the game's own. Mods can add them from a file or code.
 
-Assign TerminalYards to restrict a grade to dedicated green cabinets. Call Api.EnableDraining() to opt into zero-value drain orders. The runtime stays idle with no dependent mod. Build the project to produce Mod/BetterFuelsApi.dll. See SDK/CREATOR.md.
+**Testing**
+- A debug panel, turned on from the settings page and shown while Alt is held, fills, drains and sets tanks and yard stock.
 
-## Changes in 0.2.2
+Builds previously numbered 0.3.0, 0.4.0 and 0.4.1 are patches 0.2.2, 0.2.3 and 0.2.4 of BetterFuelsApi.
 
-See SDK/CREATOR.md for optional service fluid circuits, per-livery oil modes, reservoir persistence, shared oil terminal controls and the new ServiceLife and Circuit fields. Existing grades need no changes. Game behavior and user controls come from dependent mods.
+## Earlier changes (BetterFuelsApi)
 
-## Changes in 0.2.1
-
-The optional Fuel.Group and StockPriceFactor fields let a dependent mod share an existing hose or funnel. See the sharing section in SDK/CREATOR.md. The add-on supplies selection controls and any simulation for native tank mixtures. Upgrade 0.2.0 in place. Existing ungrouped content needs no changes.
-
-## Migration from 0.1.0
-
-Keep a copy of old JSON, assets and saves before upgrading. Reference the new DLL, convert the pack owner into a UMM mod, and use Api.RegisterDefinitions in that mod. If the old definitions used the pump, include the SDK pump factory. Keep the same fuel IDs. The car data key is unchanged. Load and save with the owning mod installed to preserve amounts. There is no automatic upgrade of loose packs. Runtime tank registrations should happen before the world loads so that save hooks are ready when the car spawns.
+- **0.2.4:** FUEL DRAIN radio mode. Dedicated cabinets extend the native row.
+- **0.2.3:** TerminalYards restricts a grade to chosen yards. Api.EnableDraining.
+- **0.2.2:** Fluid circuits, per-livery oil modes, reservoir persistence, ServiceLife and Circuit.
+- **0.2.1:** Fuel.Group and StockPriceFactor share an existing hose or funnel.
+- **0.2.0:** Definitions are registered by a mod. Loose packs are no longer loaded: turn an old pack's owner into a mod that calls Api.RegisterDefinitions, and keep the same fuel IDs.
 
 ## Windows build
 
-Install the .NET 8 SDK and Unity Mod Manager for the game. In PowerShell from the extracted source directory, run the following command with the appropriate game path.
+Install the .NET 8 SDK and Unity Mod Manager for the game. In PowerShell, from the source folder:
 
 ```powershell
 .\Build.ps1 -Game 'C:\Program Files (x86)\Steam\steamapps\common\Derail Valley'
 ```
 
-The script finds the Managed directory, builds into Mod and creates BetterFuelsApi-Local-UMM.zip. It does not edit the game. If you have a nonstandard UMM installation, set DVManaged to the game's Managed directory and build with dotnet build BetterFuelsApi.csproj -c Release -p:Umm="path to manager DLL folder". The game, Harmony and UMM dependencies are external.
+This builds into `Mod` and makes `ServiceAPI-Local-UMM.zip`. It does not touch the game. With an unusual UMM installation, set DVManaged to the game's Managed folder and run `dotnet build ServiceAPI.csproj -c Release -p:Umm="path to the folder with UnityModManager.dll"`.
 
-## Verification
+## Tests
 
-The B99 release build and both C# examples compiled. tests/Harness/Checks.csproj builds the offline checks for .NET Framework 4.8 (x64) with Lib.Harmony 2.4.2 against the B99 managed DLLs (set DVManaged). Run `dotnet run --project tests/Harness -c Release -- --shares --sim --parse-only SDK/Examples/*.json SDK/Examples/CCL/BetterFuels.json`. It covers tanks, burners, licenses, saves, fluid circuits, shared grades, fuel groups and types, Change rollback, group hooks, engine sound values, engine effects, tank shares, Custom Car Loader packs and every example pack (158 checks, see tests/results.txt). --sim patches the game's Firebox and runs a real combustion step with and without a grade, and runs the diesel effect hooks against a DieselEngineDirect. Hooks into game methods that call Unity native code cannot be installed outside the game, so terminal, cabinet, knob, audio and a full diesel tick are tested in game. The older --patch mode needs a stubbed environment and does not run offline. Tests do not run as UMM plugins.
+Both suites run without the game, against its B99 DLLs. Set DVManaged first.
 
-The standalone checks load the API with a legacy Packs folder present. They check that only the debug panel's UMM checkbox, and no update callback, content or game hooks, appear. The integration checks then register a tank, burner, engine and two stops in sequence. Full stops and fixed-grade cabinets share one update callback. DeliveryCheck uses an approved test row to exercise the native resource purchase event and save round trip.
+| Suite | Run | Covers |
+| --- | --- | --- |
+| tests/Fuels | `dotnet run --project tests/Fuels -c Release -- --shares --sim --parse-only SDK/Examples/*.json SDK/Examples/CCL/BetterFuels.json` | Fuels, groups, tanks, burners, saves, circuits, engine sound and effects, draining, Custom Car Loader packs |
+| tests/Stops | `dotnet build tests/Stops -c Release`, then `tests/Stops/bin/Release/net48/Tests.exe` | Layout, parts, clearance, prices, files and export, licenses, knobs, icons, settings |
 
-Live B99 testing is still needed for placement, hands-on interaction, payment, receipts, vehicle dynamics and compatibility with other mods. Test a spare save with and without the dependent mod. Check licenses, cancellation, several cars, tank restoration and clearing the platform before releasing your mod.
+The latest output of each is in its `results.txt`. Placement, hands-on use, payment and sound need the game. Test on a spare save.

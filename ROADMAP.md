@@ -1,4 +1,6 @@
-# BetterFuelsApi roadmap
+# ServiceAPI roadmap
+
+ServiceAPI was BetterFuelsApi until 0.3.0, when Service Terminal API was merged into it.
 
 This is the plan for upcoming changes, not a promise. Items move between releases as testing finds problems. Released versions and their changes are in README.md.
 
@@ -6,30 +8,35 @@ This is the plan for upcoming changes, not a promise. Items move between release
 
 | Version | Contents | Status |
 |---|---|---|
-| 0.2.1 | Current public release (branch `main`) | Released |
-| 0.3.0 | Fuel groups and types, shared terminals, group cabinets, stock, fuel and engine sounds, engine effects, Custom Car Loader support | Built, offline checks pass, in-game testing next |
+| 0.2.1 | Current public release, as BetterFuelsApi (branch `main`) | Released |
+| 0.3.0 | Fuel groups and types, shared terminals, group cabinets, stock, fuel and engine sounds, engine effects, Custom Car Loader support, service stops built on tracks, terminal icons | Built, offline checks pass, in-game testing next |
 | 0.3.x | Bug fixes found after the 0.3.0 release, nothing new | As needed |
 | Future | Planned features with no version yet, see Future | Planned |
-| Addon | Official addon: hoses, hooks, pumps, jerrycans, restock contracts | Planned |
+| Addon | BetterFuels, the official addon: fuel and oil grades, yard stock, random spawn contents | 0.4.0 built, in-game testing next |
+| Addon, later | Hoses, hooks, pumps, jerrycans, restock contracts | Planned |
 
 0.3.x releases only fix bugs. Everything after them is in Future until it is given a version.
 
 ## 0.3.0: finish and release
 
-Offline checks cover the API logic (83 checks, tests/results.txt). Everything that hooks into the game has to be tested in game before release:
+Offline checks cover the logic (tests/Fuels/results.txt and tests/Stops/results.txt). Everything that hooks into the game has to be tested in game before release:
 
 - [ ] Selector knob: hover, turning, label on the terminal screen, spring return, choice kept when the pit re-enters the same car
 - [ ] Shared terminal pricing: no snap-back to the base price, grade price shown and charged
 - [ ] Group cabinets: a new group (e.g. fuel oil) gets one cabinet per yard, at the end of the row clear of the diesel pump, and survives save and load
-- [ ] Service Terminal API stops: grades, knobs and stock work on them, the fluid tank selector uses the free place beside the car selector and moves nothing
+- [ ] Upgrade from BetterFuelsApi 0.3.0 test builds and Service Terminal API: a save keeps its tanks, grades, stock and built stops. With either old folder still in Mods, ServiceAPI does not load and the log says which to remove
+- [ ] Building with the comms radio: build, add, move, transform, reorder, remove and scrap; refused on curves, switches and in other models, with the reason; the cost follows the difficulty; the game's own stops can be edited and put back
+- [ ] Icons: a terminal, a knob option, a fuel and a fuel group with an Icon show it the right way up, in the same place and size as the game's; it changes with the knob and goes back to the game's; a missing picture is logged
+- [ ] Built stops: grades, knobs and stock work on them, the fluid tank selector uses the free place beside the car selector and moves nothing
 - [ ] Fuel feeds: a new liquid's cabinet fills through the diesel hose, and diesel still fills through it too; a group with its own Hose, or at a yard without diesel, gets a working pump (grab, plug in, fill, unplug, return); a new solid's cabinet stands at the coal tower and fills through its spout; NO FILLER on a vehicle with no socket; FuelFeedSetup and Feed LeverOnly fill with the lever alone
+- [ ] ServiceAPI without BetterFuels: the game's rows and pumps stay where the game has them, and new radio stops have no space between groups and their pumps beside the terminals
 - [ ] Pumps across the track (BetterFuels): the diesel and oil pumps stand side by side across from the terminals, clear of tracks and buildings, and beside the terminals at CW where there is no room; each hose fills only its own fuel, the oil flow sound plays, and steam locos use the lever alone
 - [ ] Vehicle feeds: a CCL car with Feeds LeverOnly fills at the original diesel terminal without the hose, and other vehicles still need it; the hose and spout work normally again for the next vehicle
 - [ ] Stock page (BetterFuels): read-only, shows only the station's own grades, no clipping or overlap, scrolls, numbers rise as stock refills
 - [ ] Random starting stock (BetterFuels): a new save has a different level for each grade and yard, the levels survive save and load and refill with play time, and an existing save keeps its stock
 - [ ] DIESEL B7 and STEAM COAL (BetterFuels): label on every diesel and coal terminal's standard position, before and after turning the knob and re-entering the pit
 - [ ] Knob changes the terminal label and price, with and without a vehicle in the pit; the status line shows the reason when it can't move
-- [ ] Fluid tank selector: one bay right of the car selector, the row reads repairs, sand, half a terminal of space, oil, diesel, the diesel pump, hose and nozzle moved with their terminal, register, charger and car selector in place, nothing overlapping or in a wall at any station; moved levers, knobs, repairs and the diesel hose still work; knob steps ENGINE OIL / HYDRAULIC OIL on a DH4/DM3, CYLINDER OIL only on steam, oil terminal grades follow the tank, refuses while an oil order is pending, repair and other terminals unaffected
+- [ ] Fluid tank selector: one bay right of the car selector, with BetterFuels the row reads repairs, sand, half a terminal of space, oil, diesel, the diesel pump, hose and nozzle moved with their terminal, register, charger and car selector in place, nothing overlapping or in a wall at any station; moved levers, knobs, repairs and the diesel hose still work; knob steps ENGINE OIL / HYDRAULIC OIL on a DH4/DM3, CYLINDER OIL only on steam, oil terminal grades follow the tank, refuses while an oil order is pending, repair and other terminals unaffected
 - [ ] NO COMPATIBLE TANK on every fuel, coal, water, oil, sand and charging terminal the vehicle can't use, and when a knob skips to nothing; repair terminals still say INCOMPATIBLE; LOCKED and license messages still show
 - [ ] Steam oil: STEAM CYLINDER OIL label on steam locos, engine oil grades refused for steam, ENGINE OIL 15W-40 on diesels
 - [ ] Debug controls: the UMM checkbox turns the panel on and is remembered; holding Alt shows the window and frees the mouse; Lock open keeps it after Alt is released (not clickable until Alt is held again); clicks on the window don't operate cab controls behind it; the window drags and scrolls. The panel fills and drains native, custom and reservoir tanks with a chosen grade; engine fuel and effects update; yard stock Empty/Full
@@ -44,7 +51,7 @@ Offline checks cover the API logic (83 checks, tests/results.txt). Everything th
 - [ ] Custom Car Loader: a CCL car mod with SDK/Examples/CCL/BetterFuels.json gets its tank and burner, a broken file logs an error under the car mod's id, and nothing is scanned without CCL installed
 - [ ] CCL cars on native engines (e.g. DE6-981, BR86) take yard grades and engine sound with no BetterFuels.json
 - [ ] Upgrade from 0.2.4 with an existing save: tanks, stock and prices load
-- [ ] No errors in Player.log with only BetterFuelsApi and Service Terminal API installed, and with BetterFuels
+- [ ] No errors in Player.log with only ServiceAPI installed, and with BetterFuels
 
 Release steps: fix what testing finds under 0.3.0, update the README changelog to drop "not yet tested in game", merge `indev` into `main`, build the zip, upload.
 
@@ -146,7 +153,7 @@ A built-in developer mode, off by default and turned on from the UMM settings pa
 - Hot reload: re-read packs in game without restarting.
 - Cheats for testing: set tank contents, spawn a fuel or tank car, fill or empty a station's stock, skip ageing time.
 - Validation report: every loaded pack and its warnings in one list.
-- Log overlay for BetterFuelsApi messages, so Player.log is not needed while developing.
+- Log overlay for ServiceAPI messages, so Player.log is not needed while developing.
 
 ### JSON schema
 
@@ -161,7 +168,7 @@ A built-in developer mode, off by default and turned on from the UMM settings pa
 
 ## Official addon
 
-A separate mod, published alongside BetterFuelsApi and built only on its public API. It adds hands-on fuel handling. Name to be decided.
+BetterFuels is the official addon: a separate mod that requires ServiceAPI. It adds fuel and oil grades, yard stock and random spawn contents today. The hands-on fuel handling below is planned and not built.
 
 ### Hose (item)
 
