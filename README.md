@@ -2,7 +2,9 @@
 
 One mod for everything at Derail Valley's service points. It lets other mods add fuels, tanks, grades and terminals, and it lets players build their own service stops with the comms radio.
 
-ServiceAPI replaces **BetterFuelsApi** and **Service Terminal API**. Built for B99. This version has not been tested in game yet.
+ServiceAPI replaces **BetterFuelsApi** and **Service Terminal API**. Built for B99.
+
+> **Slightly untested.** 0.3.0 passes its automated checks, but not everything has been tried in the game yet. Back up your save before updating, and please report anything odd.
 
 ## Install
 

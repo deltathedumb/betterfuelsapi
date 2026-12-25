@@ -2,6 +2,8 @@
 ***This is a developer API. Install it if another mod lists it as a requirement.***  
 ***Please report mod-related issues to the mod author.***
 
+**0.3.0 is slightly untested.** It passes its automated checks, but not everything has been tried in the game yet. Back up your save before updating, and please report anything odd.
+
 **What this Mod Does**
 
 ServiceAPI lets mod developers add custom fuels, fuel tanks and service points to Derail Valley. For example, a locomotive mod could introduce an oil-fired steam engine, give it a working fuel tank and let you fill it at a custom pump using the familiar green service terminals.
@@ -18,6 +20,7 @@ ServiceAPI also has a terminal builder. Turn it on in the settings, pick SERVICE
 - Each original terminal gets a selector knob to the right of its lever for the fuel grades sold at that yard. Extra grades no longer need cabinets of their own.
 - Fuels in a new group, such as fuel oil, get their own terminal and hose.
 - Fuels change how engines run and sound.
+- Sand grades change how much grip the sander adds and how fast it uses sand.
 - Holding a terminal's lever in reverse drains the tank.
 - Mods can limit yards to a stock of each grade.
 - Mods can change the icon on top of a terminal.

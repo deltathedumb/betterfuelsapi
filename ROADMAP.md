@@ -8,8 +8,8 @@ This is the plan for upcoming changes, not a promise. Items move between release
 
 | Version | Contents | Status |
 |---|---|---|
-| 0.2.1 | Current public release, as BetterFuelsApi (branch `main`) | Released |
-| 0.3.0 | Fuel groups and types, shared terminals, group cabinets, stock, fuel and engine sounds, engine effects, sand grades, Custom Car Loader support, service stops built on tracks, terminal icons | Built, offline checks pass, in-game testing next |
+| 0.2.1 | Last release as BetterFuelsApi | Released |
+| 0.3.0 | Fuel groups and types, shared terminals, group cabinets, stock, fuel and engine sounds, engine effects, sand grades, Custom Car Loader support, service stops built on tracks, terminal icons | Current release (branch `main`), offline checks pass, in-game testing continues |
 | 0.3.x | Bug fixes found after the 0.3.0 release, nothing new | As needed |
 | Future | Planned features with no version yet, see Future | Planned |
 | Addon | BetterFuels, the official addon: fuel and oil grades, yard stock, random spawn contents | 0.4.0 built, in-game testing next |
@@ -17,9 +17,9 @@ This is the plan for upcoming changes, not a promise. Items move between release
 
 0.3.x releases only fix bugs. Everything after them is in Future until it is given a version.
 
-## 0.3.0: finish and release
+## 0.3.0: in-game testing
 
-Offline checks cover the logic (tests/Fuels/results.txt and tests/Stops/results.txt). Everything that hooks into the game has to be tested in game before release:
+Offline checks cover the logic (tests/Fuels/results.txt and tests/Stops/results.txt). Everything that hooks into the game still has to be confirmed in game. Problems found here are fixed in 0.3.x:
 
 - [ ] Selector knob: hover, turning, label on the terminal screen, spring return, choice kept when the pit re-enters the same car
 - [ ] Shared terminal pricing: no snap-back to the base price, grade price shown and charged
@@ -54,11 +54,11 @@ Offline checks cover the logic (tests/Fuels/results.txt and tests/Stops/results.
 - [ ] Upgrade from 0.2.4 with an existing save: tanks, stock and prices load
 - [ ] No errors in Player.log with only ServiceAPI installed, and with BetterFuels
 
-Release steps: fix what testing finds under 0.3.0, update the README changelog to drop "not yet tested in game", merge `indev` into `main`, build the zip, upload.
+Once the list is done, remove the "slightly untested" warning from the README and Description.md.
 
 ## Future
 
-Planned features with no version yet. Versions are given after 0.3.0 is released.
+Planned features with no version yet. Versions are given when work on them starts.
 
 The API stays content-neutral: new fuels (biodiesel, wood, hydrogen and so on) belong in content mods such as BetterFuels, not on this list.
 

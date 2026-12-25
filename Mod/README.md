@@ -2,7 +2,9 @@
 
 One mod for everything at Derail Valley's service points. It lets other mods add fuels, tanks, grades and terminals, and it lets players build their own service stops with the comms radio.
 
-ServiceAPI replaces **BetterFuelsApi** and **Service Terminal API**. Built for B99. This version has not been tested in game yet.
+ServiceAPI replaces **BetterFuelsApi** and **Service Terminal API**. Built for B99.
+
+> **Slightly untested.** 0.3.0 passes its automated checks, but not everything has been tried in the game yet. Back up your save before updating, and please report anything odd.
 
 ## Install
 
@@ -95,6 +97,7 @@ Add `"Requirements": ["ServiceAPI-0.3.0"]` to your mod's Info.json, reference `S
 **Fuels and engines**
 - Every fuel belongs to a FuelGroup. Group settings, FuelType.Change and virtual hooks change prices, quality, sounds, labels, yards and validation.
 - Fuels change engine power, fuel use, wear, heat, starting and emissions on diesels, and heat, smoke and emissions on steam. They also change the engine sound, and can bring their own fill and drain sounds.
+- Sand grades are sold from the original sand terminal and change how much grip the sander adds and how fast it uses sand.
 - Holding a terminal lever in reverse past an empty order drains the tank. The FUEL DRAIN radio mode and Api.EnableRadioDrain from 0.2.4 are removed.
 - Api.SetContents and GetContents set and read a vehicle's own tanks without affecting fees.
 - Custom Car Loader car mods can ship a BetterFuels.json.
