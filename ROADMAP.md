@@ -9,7 +9,7 @@ This is the plan for upcoming changes, not a promise. Items move between release
 | Version | Contents | Status |
 |---|---|---|
 | 0.2.1 | Current public release, as BetterFuelsApi (branch `main`) | Released |
-| 0.3.0 | Fuel groups and types, shared terminals, group cabinets, stock, fuel and engine sounds, engine effects, Custom Car Loader support, service stops built on tracks, terminal icons | Built, offline checks pass, in-game testing next |
+| 0.3.0 | Fuel groups and types, shared terminals, group cabinets, stock, fuel and engine sounds, engine effects, sand grades, Custom Car Loader support, service stops built on tracks, terminal icons | Built, offline checks pass, in-game testing next |
 | 0.3.x | Bug fixes found after the 0.3.0 release, nothing new | As needed |
 | Future | Planned features with no version yet, see Future | Planned |
 | Addon | BetterFuels, the official addon: fuel and oil grades, yard stock, random spawn contents | 0.4.0 built, in-game testing next |
@@ -45,6 +45,7 @@ Offline checks cover the logic (tests/Fuels/results.txt and tests/Stops/results.
 - [ ] Random spawn contents (BetterFuels): station locomotives arrive with varied fuel, oil and sand, the UMM log lists them, the career manager shows no fee for the missing part, and reloading keeps the levels
 - [ ] Settings page (BetterFuels, Ctrl+F10): every section opens, changes apply live or at the next load as labelled, and survive a restart
 - [ ] Engine sound: pitch and volume follow the grade on DE2, DE6, DH4, DM3 and S060/S282, the automatic change can be turned off, and an explicit `EngineSound` overrides it
+- [ ] Sand grades (with a test mod, SDK/Examples/Sand-Grades.json): the sand terminal gets a knob, a bought grade changes grip and sand use, it survives save and load, and standard sand on top fades it
 - [ ] Engine effects: D-ULTRA gives more power and less fuel use, wear and heat on a DE2/DE6/DH4/DM3 than B50; the engine starts and the effect fades after a standard top-up; EngineEffects false in BetterFuels restores stock behaviour
 - [ ] Steam effects: smokeless coal gives more boiler heat per shovel and thinner smoke on S060/S282, lignite the reverse
 - [ ] Premium grades (D-ULTRA, SMOKELESS, SYNTHETIC ULTRA, HVLP 46 ULTRA) appear at the planned urban and suburban yards
@@ -98,14 +99,11 @@ The charge group sells kWh today with no further model. This adds the properties
 
 ### Sanding
 
-Sand is sold today as the `dv.sand` group (inert, kg, not drainable) and has no model beyond the native sander. Sanding gets the same treatment as fuel.
+Sand grades with their own grip and use are in 0.3.0 (`FuelType.SandEffect`, `Api.GetSand`). Still to come:
 
-- Sand types: grades within the sand group that change how much adhesion the sander adds and how fast it is used. Automatic from the sand's properties relative to the group, with per-type overrides, like engine sound.
-- Sander flow: sand used per second follows the sander setting and the sand type, so coarse or poor sand runs out sooner.
 - Wet or poor sand clogs the sander now and then until it clears, set per type.
 - Rail conditions: sand matters more on wet or leaf-covered rail, if the game or a weather mod exposes rail adhesion.
-- Yard grades and stock: sand types use the existing selector knob, stock and terminals, so BetterFuels or other content mods can sell them.
-- API: `SandGroup.SandEffect(type)` (automatic, overridable), `FuelType.SandEffect` for explicit values, `Api.GetSandEffect(car)`, and an event when a sander runs dry.
+- An event when a sander runs dry.
 - Engine sound ports and fill sounds work for sand as for other groups (`sander.*` ports).
 
 ### Restock areas and transfers

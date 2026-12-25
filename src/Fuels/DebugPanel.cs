@@ -143,6 +143,9 @@ namespace ServiceAPI
                 "  power "+fx.Power.ToString("0.00")+"  use "+fx.Consumption.ToString("0.00")+"  wear "+fx.Wear.ToString("0.00")+
                 "  heat "+fx.Heat.ToString("0.00")+"  start "+fx.Starting.ToString("0.00")+"  emissions "+fx.Emissions.ToString("0.00"));
 
+            var sand=Api.GetSand(car);
+            if(sand.Fuel!=null)GUILayout.Label("sand: "+sand.Fuel.Name+" "+(sand.Part*100).ToString("0")+"%  grip "+sand.Grip.ToString("0.00")+"  use "+sand.Use.ToString("0.00"));
+
             var stores=Stores(car);
             if(stores.Count==0){ GUILayout.Label("This car has no tanks."); return; }
             foreach(var s in stores)Row(car,s);

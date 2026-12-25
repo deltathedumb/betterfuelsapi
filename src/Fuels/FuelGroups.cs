@@ -152,6 +152,8 @@ namespace ServiceAPI
             public FuelSounds Sounds;
             public EngineSound EngineSound;
             public EngineEffect Effects;
+            // Grip and use of a sand grade. Only for the dv.sand group.
+            public SandEffect SandEffect;
             // Cabinet template for a new group: Fuel, Oil, Coal, Water, Sand or ElectricCharge. Overrides the group's.
             public string Cabinet;
             // Which locomotives may take it: "Steam", "Diesel" (anything without a firebox) or null for any.
@@ -215,6 +217,8 @@ namespace ServiceAPI
                 Sounds?.Check();
                 EngineSound?.Check();
                 Effects?.Check();
+                SandEffect?.Check();
+                if(SandEffect!=null && Group!="dv.sand")throw new ArgumentException("SandEffect is for fuels in the dv.sand group");
                 Icons.Check(Icon,"Fuel "+Id);
                 FuelGroup g=null;
                 if (Group!=null)

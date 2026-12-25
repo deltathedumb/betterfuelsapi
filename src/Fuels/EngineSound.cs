@@ -53,10 +53,12 @@ namespace ServiceAPI
         // Units in each basket row of a native terminal before delivery, for the share tracker.
         [ThreadStatic] static List<(TrainCar car,float before,float units)> pending;
         internal static bool Active;
+        // Sand is remembered too, for Sanding. It never counts as engine fuel.
+        static bool Tracked(string group)=>group=="dv.diesel" || group=="dv.coal" || group=="dv.sand";
         internal static void BeforeDelivery(SharedTerminal t)
         {
             pending=null;
-            if(!Active || t==null || !t.Native || (t.Group!="dv.diesel" && t.Group!="dv.coal"))return;
+            if(!Active || t==null || !t.Native || !Tracked(t.Group))return;
             pending=new List<(TrainCar,float,float)>();
             foreach(var row in SharedTerminal.RowsOf(t.Module))
             {
@@ -83,7 +85,7 @@ namespace ServiceAPI
         static readonly ConditionalWeakTable<TrainCar,Dictionary<string,Share>> Native=new ConditionalWeakTable<TrainCar,Dictionary<string,Share>>();
         internal static void Delivered(TrainCar car,string group,string id,float before,float units)
         {
-            if(!car || units<=0 || (group!="dv.diesel" && group!="dv.coal"))return;
+            if(!car || units<=0 || !Tracked(group))return;
             var map=Native.GetValue(car,_=>new Dictionary<string,Share>());
             map.TryGetValue(group,out var s);
             float after=Mathf.Max(before,0)+units;
@@ -99,6 +101,10 @@ namespace ServiceAPI
         static Share Read(TrainCar car,string group)=>
             car && Native.TryGetValue(car,out var map) && map.TryGetValue(group,out var s)?s:null;
 
+        // The grade in this vehicle's own tank for a group and its share, or null for the standard resource.
+        internal static (FuelType,float) Grade(TrainCar car,string group)
+        { var s=Read(car,group); var f=s==null?null:Api.GetFuel(s.Id); return f==null?(null,0):(f,s.Part); }
+
         // The fuel driving this vehicle's engine and its share. Custom tanks first, then native tanks,
         // then a coupled tender's coal for a steam locomotive.
         internal static (FuelType,float) Current(TrainCar car)
@@ -109,7 +115,7 @@ namespace ServiceAPI
             if(best!=null)return (best.Fuel,1);
             Share top=null;
             if(car && Native.TryGetValue(car,out var map))
-                foreach(var s in map.Values) if(top==null || s.Part>top.Part)top=s;
+                foreach(var kv in map) if(kv.Key!="dv.sand" && (top==null || kv.Value.Part>top.Part))top=kv.Value;
             if(top==null && car)
                 foreach(var c in new[]{car.frontCoupler,car.rearCoupler})
                 {

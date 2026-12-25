@@ -147,6 +147,19 @@ Api.EnableDraining();
 - Once a mod registers a fluid circuit, each service point with an oil terminal gets a tank selector, one bay right of the car selector, and the terminals make room. Stops built with the comms radio or from a definition have it as a part of their own. Api.Terminals.FluidSelector turns it off. Nothing else in the row changes unless a mod sets Api.StopLayout, which can reorder and space the terminals and place the pumps: see Layout in [STOPS.md](STOPS.md). Yards are laid out when the player comes within 150 m.
 - Shared group and circuit support remains available. The API provides registration and checkout. Native blend behavior belongs to the consuming mod. SharedTerminal.Native indicates a native resource route. Use separate terminal IDs for the two destinations of a dual-purpose oil.
 
+### Sand grades (0.3.0)
+
+Sand works like diesel and oil: give a fuel the group `dv.sand` and TerminalYards, and it is sold from the original sand terminal with the selector knob, its own name, price, license, icon and stock. Kind and unit come from the group (inert, kg). See [Examples/Sand-Grades.json](Examples/Sand-Grades.json).
+
+`SandEffect` says what the grade does under the wheels. Leave it or either value out to match the game's sand.
+
+| Field | Range | Meaning |
+| --- | --- | --- |
+| Grip | 0 to 2 | Grip the sander adds. The game's sander multiplies grip by up to its own maximum (1.5 unless the vehicle sets another), so Grip 1.3 makes that 1.65 and Grip 0 makes sanding useless |
+| Use | 0.1 to 4 | Sand used at the same sander setting. 2 empties the sandbox twice as fast |
+
+The vehicle remembers which sand it holds and how much of the contents it is, and saves both. The effect scales with that share, so topping up with another sand fades it. `Api.GetSand(car)` returns the grade, its share and the grip and use acting now. Rain, slopes and everything else that affects grip work as in the game. Vehicles without a sander, or whose sandbox is on another vehicle, keep the game's behaviour.
+
 ### New groups get their own cabinet (0.3.0)
 
 A grade whose Group is not a dv.* group has no original terminal to share. Give it TerminalYards and every yard on that list gets one cabinet for the whole group, for example fuel oil:

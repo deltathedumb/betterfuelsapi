@@ -52,6 +52,12 @@ PASS pending basket protected
 PASS native pricing and free service
 PASS unknown native group rejected
 PASS electric coal rejected
+PASS sand grades take the sand group's kind and unit
+PASS each yard's sand knob has its own grades
+PASS sand sold only at its yards and only at sand terminals
+PASS sand grades have their own price and label
+PASS sand effects read from JSON, checked, and only for sand
+PASS sand leaves the engine alone
 PASS built-in groups
 PASS type belongs to its group
 PASS core fields locked after registration
@@ -153,10 +159,17 @@ PASS diesel fields restored after the tick
 PASS running engine keeps its starting speed
 PASS firebox heat per kg follows coal energy
 PASS firebox pollution and smoke follow emissions
+PASS the game's sand is left alone
+PASS a sand grade changes the sander's grip and use
+PASS sander settings restored after the tick
+PASS standard sand on top halves the effect
+PASS sand in the sandbox is not engine fuel
+PASS an emptied and refilled sandbox forgets the grade
 PASS parsed Coal-Profile.json
 PASS parsed Custom-Spout.json
 PASS parsed Diesel-Grades.json
 PASS parsed S040-Oil.json
+PASS parsed Sand-Grades.json
 PASS parsed Stock-Stops.json
 PASS parsed BetterFuels.json
-161 checks passed.
+174 checks passed.

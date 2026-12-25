@@ -113,6 +113,8 @@ class Checks
     static object Get(object o,string field)=>AccessTools.Field(o.GetType(),field).GetValue(o);
     static LocoSim.Implementations.Port Out(string name)=>new LocoSim.Implementations.Port("check",
         new LocoSim.Definitions.PortDefinition(LocoSim.Definitions.PortType.READONLY_OUT,LocoSim.Definitions.PortValueType.GENERIC,name));
+    static LocoSim.Implementations.Port External(string name)=>new LocoSim.Implementations.Port("check",
+        new LocoSim.Definitions.PortDefinition(LocoSim.Definitions.PortType.EXTERNAL_IN,LocoSim.Definitions.PortValueType.GENERIC,name));
     static LocoSim.Implementations.PortReference In(float value)
     { var r=Blank<LocoSim.Implementations.PortReference>(); Set(r,"defaultValue",value); return r; }
     // Runs the effect hooks against the game's own engine classes. Needs .NET Framework, where Harmony can
@@ -184,6 +186,32 @@ class Checks
             "firebox heat per kg follows coal energy");
         Check(Near(graded.coalEnvDamage.Value/stock.coalEnvDamage.Value,c.Emissions) && Near(c.Emissions,.8)
             && Near(graded.smokeDensityReadOut.Value,Math.Min(1,stock.smokeDensityReadOut.Value*c.Emissions)),"firebox pollution and smoke follow emissions");
+
+        // The game's own sander, with and without a sand grade.
+        h.CreateClassProcessor(typeof(Sanding.Flow)).Patch();
+        var grit=new Fuel{Id="check.grit",Name="GRIT",Group="dv.sand",Price=1,SandEffect=new SandEffect{Grip=1.4f,Use=.5f}};
+        Api.RegisterFuel(grit);
+        var sanded=Blank<TrainCar>(); Set(sanded,"couplers",new Coupler[2]);
+        var sander=Blank<Sander>();
+        Set(sander,"sandConsumptionRate",5f); Set(sander,"sandCoeficientMax",1.5f); Set(sander,"sandFlow",1f);
+        Set(sander,"sand",In(100)); Set(sander,"controlExtIn",External("control"));
+        var used=External("used"); var drain=In(0); Set(drain,"writeAllowed",true); drain.SetPortReference(used); Set(sander,"sandConsumption",drain);
+        Set(sander,"sandCoefReadOut",Out("coef")); Set(sander,"sandFlowReadOut",Out("flow"));
+        sander.controlExtIn.ExternalValueUpdate(1); sander.SetGameParams(new SimGameParams(true,true,true,1,1));
+        Sanding.Own(sander,sanded);
+        (float Coef,float Used,float Flow) Sand()
+        { Set(sander,"sandFlow",1f); Set(sander,"sandFlowVelocity",0f); sander.Tick(1); return (sander.sandCoefReadOut.Value,used.Value,sander.sandFlowReadOut.Value); }
+        var plain=Sand();
+        Check(Near(plain.Coef,1.5) && Near(plain.Used,5) && Api.GetSand(sanded).Fuel==null,"the game's sand is left alone");
+        EngineSounds.Delivered(sanded,"dv.sand","check.grit",0,100);
+        var gritty=Sand();
+        Check(Near(gritty.Coef,1.7) && Near(gritty.Used,2.5) && Near(gritty.Flow,plain.Flow),"a sand grade changes the sander's grip and use");
+        Check(Near(sander.sandCoeficientMax,1.5) && Near(sander.sandConsumptionRate,5),"sander settings restored after the tick");
+        EngineSounds.Delivered(sanded,"dv.sand",null,100,100);
+        Check(Near(Sand().Coef,1.6) && Near(Api.GetSand(sanded).Part,.5) && Near(Api.GetSand(sanded).Use,.75),"standard sand on top halves the effect");
+        Check(EngineSounds.Current(sanded).Item1==null && Api.GetEngineEffects(sanded).IsStandard,"sand in the sandbox is not engine fuel");
+        EngineSounds.Delivered(sanded,"dv.sand",null,0,100);
+        Check(Near(Sand().Coef,1.5) && Api.GetSand(sanded).Fuel==null,"an emptied and refilled sandbox forgets the grade");
         h.UnpatchAll(h.Id);
     }
     // A fuel that decides per vehicle, as a mod would.
@@ -391,6 +419,21 @@ class Checks
         Check(Invalid(()=>bad.Check()),"unknown native group rejected");
         bad.Group="dv.coal";bad.Kind="electric";
         Check(Invalid(()=>bad.Check()),"electric coal rejected");
+        // Sand grades: the same knob, yards, price, license and stock as diesel and oil grades.
+        var sands=Pack.Parse(@"{""Fuels"":[{""Id"":""check.sand.fine"",""Group"":""dv.sand"",""Name"":""FINE SAND"",""Price"":1,""StockPriceFactor"":0.8,""TerminalYards"":[""SM""]},
+            {""Id"":""check.sand.silica"",""Group"":""dv.sand"",""Name"":""SILICA SAND"",""Price"":1,""StockPriceFactor"":1.4,""TerminalYards"":[""SM"",""HB""]}]}").Fuels;
+        foreach(var s in sands)Api.RegisterFuel(s);
+        Check(sands.All(s=>s.Kind=="inert" && s.Unit=="kg" && s.Dedicated),"sand grades take the sand group's kind and unit");
+        Check(GradeKnobs.Plan("dv.sand","SM").Select(f=>f.Id).SequenceEqual(new[]{"check.sand.fine","check.sand.silica"})
+            && GradeKnobs.Plan("dv.sand","HB").Single().Id=="check.sand.silica" && !GradeKnobs.Plan("dv.sand","MF").Any(),"each yard's sand knob has its own grades");
+        Check(SharedTerminal.Reject("check.sand.fine","dv.sand","dv.sand",false,"SM")==null && SharedTerminal.Reject("check.sand.fine","dv.sand","dv.sand",false,"HB")!=null
+            && SharedTerminal.Reject("check.sand.fine","dv.oil","dv.oil",false,"SM")!=null,"sand sold only at its yards and only at sand terminals");
+        Check(Near(SharedTerminal.Quote(10,sands[0]),8) && Near(SharedTerminal.Quote(10,sands[1]),14) && sands[1].Label()=="SILICA SAND","sand grades have their own price and label");
+        var gritty=Pack.Parse(@"{""Fuels"":[{""Id"":""check.sand.json"",""Group"":""dv.sand"",""Name"":""J"",""Price"":1,""SandEffect"":{""Grip"":1.2}}]}").Fuels[0];
+        gritty.Check();
+        Check(Near(gritty.SandEffect.Grip.Value,1.2) && gritty.SandEffect.Use==null && Invalid(()=>gritty.Change(f=>f.SandEffect=new SandEffect{Grip=9}))
+            && Invalid(()=>shared.Change(f=>f.SandEffect=new SandEffect{Grip=1.1f})) && shared.SandEffect==null,"sand effects read from JSON, checked, and only for sand");
+        Check(sands[0].EngineEffects().IsStandard && Near(sands[0].EngineSoundEffect().Pitch,1),"sand leaves the engine alone");
         Groups030(shared);
         if(args.Contains("--shares"))
         {

@@ -155,6 +155,8 @@ namespace ServiceAPI
             // Sounds are cosmetic. If their hooks cannot be installed, the fuel still registers and sells.
             try { if(f.Sounds!=null || f.EngineSound?.Loop!=null){ Sounds(); FuelAudio.Prefetch(f); } }
             catch(Exception e){ WarnOnce("Fuel sounds unavailable: "+e.Message); }
+            try { if(f.Group=="dv.sand") Sanding(); }
+            catch(Exception e){ WarnOnce("Sand effects unavailable: "+e.Message); }
             try { if(f.Combustible) EngineEffects(); }
             catch(Exception e){ WarnOnce("Engine effects unavailable: "+e.Message); }
             try { if(f.Combustible) EngineSounds(); }
@@ -166,6 +168,12 @@ namespace ServiceAPI
             if(active.Contains("shares"))return;
             Enable("shares",typeof(ServiceAPI.EngineSounds.SaveShares),typeof(ServiceAPI.EngineSounds.LoadShares));
             ServiceAPI.EngineSounds.Active=true;
+        }
+        // Grip and use follow the sand in the sandbox. Enabled with the first sand grade.
+        internal static void Sanding()
+        {
+            Shares();
+            if(!active.Contains("sanding"))Enable("sanding",typeof(ServiceAPI.Sanding.Bind),typeof(ServiceAPI.Sanding.Flow));
         }
         // Power, fuel use, wear, heat, starting and emissions follow the fuel. Enabled with the first combustible fuel.
         internal static void EngineEffects()
